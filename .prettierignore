@@ -1,0 +1,6 @@
+dist
+coverage
+public/pdfjs
+node_modules
+package-lock.json
+openapi.json

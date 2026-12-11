@@ -1,0 +1,78 @@
+# DocuFlow — Frontend
+
+React SPA for **DocuFlow**, a web PDF collaboration platform. The API, realtime gateway and
+workers live in the separate **[docuflow-backend](https://github.com/AdithyaD24/docuflow-backend)**
+repository. Spec: [docs/PROJECT_SPEC.md](docs/PROJECT_SPEC.md) · Decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
+
+**Stack:** React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS 4 · Radix primitives (shadcn-style
+components) · lucide icons · TanStack Query · Zustand · React Router 7 · React Hook Form + Zod ·
+PDF.js 6 · Vitest + Testing Library · Playwright
+
+## Status
+
+| Phase | Scope                                                                                                                                                                                                                                                                                                                                                             | State |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| 0–1   | App shell, routing, theming (light/dark/system); sign in/up, email verification, password reset, protected routes, silent refresh with CSRF                                                                                                                                                                                                                       | ✅    |
+| 2     | Library: workspaces, folders, document list (infinite scroll, search by name, sort), drag-and-drop multi-file upload (presigned PUT/multipart, per-file progress, part retries, resume), rename, trash/restore, download, job status                                                                                                                              | ✅    |
+| 3     | Viewer: PDF.js over range requests, virtualized continuous scroll (viewport ± 2), LRU bitmap cache, zoom 50–400 % / fit width / fit page, view rotation, thumbnails, page navigator, selectable text layer, in-document search (Ctrl+F), hand tool, read aloud, print, keyboard shortcuts, the reference layout (top bar, left rail, context toolbar, right rail) | ✅    |
+| 4     | Annotations & comments                                                                                                                                                                                                                                                                                                                                            | next  |
+
+**Phase 3 acceptance:** a 500-page, 5.3 MB PDF shows its first page in **~0.5 s** after loading
+**0.29 MB**, measured by the Playwright suite against the production build. That run models 20 MB/s
+storage with 40 ms latency and 6 connections. Scrolling 60 frames through it had **0** frames over
+100 ms. See `e2e/viewer.spec.ts` and backend DECISIONS D-039.
+
+## Run it
+
+```bash
+# 1. Backend stack (Postgres, Redis, object storage, ClamAV, API, workers) — in docuflow-backend:
+make dev
+
+# 2. Frontend
+cp .env.example .env.local      # optional; defaults work with the backend on :8000
+npm ci
+npm run dev                     # http://localhost:5173 — /api is proxied to the backend
+```
+
+The SPA calls `/api` on its own origin, so the refresh and CSRF cookies are first-party. In
+development Vite proxies it, and in production nginx (or CloudFront) does.
+
+## Scripts
+
+| Command            | What it does                                                                                                                  |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`      | Vite dev server with the API proxy                                                                                            |
+| `npm run check`    | ESLint (type-aware, zero warnings) + Prettier + `tsc` + Vitest: what CI runs                                                  |
+| `npm run coverage` | Unit tests with coverage thresholds on the core modules                                                                       |
+| `npm run e2e`      | Playwright viewer suite (builds, then serves `vite preview`). Locally: `PW_CHANNEL=chrome npm run e2e` uses the system Chrome |
+| `npm run api:pull` | Fetch the backend's OpenAPI (`API_URL`, default `http://localhost:8000`) and regenerate `src/types/api.d.ts`                  |
+| `npm run build`    | Production build into `dist/` (copies the PDF.js runtime assets to `public/pdfjs`)                                            |
+
+## Layout
+
+```
+src/
+  app/            router, providers, auth guards, preferences (theme, workspace)
+  components/ui/  shadcn-style primitives (button, input, dialog, dropdown, tooltip, states)
+  features/
+    auth/         pages, zod schemas, session (login/logout/refresh), auth store
+    documents/    queries & mutations, upload engine + queue store, types
+    dashboard/    library page, document rows, upload panel
+    viewer/       ViewerPage, DocumentCanvas (virtualization), PageView (canvas + text layer
+                  + overlay), layout math, range source, search, thumbnails, toolbars, shortcuts
+  lib/            api client, pdfCoords (PDF ↔ screen transforms), LRU, problem+json, format
+  types/api.d.ts  generated from the backend OpenAPI (do not edit)
+e2e/              Playwright viewer suite with a fake API and range-serving object store
+infra/            frontend Dockerfile, nginx config (CSP, SPA fallback, /api proxy)
+```
+
+## Docker
+
+```bash
+docker build -f infra/docker/frontend.Dockerfile -t docuflow-frontend .
+docker run -p 8080:8080 -e API_UPSTREAM=http://host.docker.internal:8000 \
+  -e S3_ORIGIN=http://localhost:9000 docuflow-frontend
+```
+
+`S3_ORIGIN` goes into the Content-Security-Policy (`connect-src`, `img-src`), so the browser can
+fetch presigned PDFs and thumbnails directly from storage.
