@@ -6,12 +6,15 @@ import {
   CSS_UNITS,
   outputScale,
   pdfToViewportRect,
+  viewportToPdfPoint,
   viewportTransform,
   type Rect,
 } from "@/lib/pdfCoords";
 import { cn } from "@/lib/utils";
 
 import { AnnotationLayer } from "../annotations/AnnotationLayer";
+import { RemoteCursors } from "../realtime/RemoteCursors";
+import { reportCursor } from "../realtime/useDocumentRoom";
 import type { Annotation } from "../annotations/types";
 import type { PageSlot } from "./layout";
 import { markFirstPage } from "./metrics";
@@ -35,6 +38,7 @@ function cacheFor(pdf: PDFDocumentProxy) {
 }
 
 interface Props {
+  documentId: string;
   pdf: PDFDocumentProxy;
   slot: PageSlot;
   /** Zoom used for layout (immediate). */
@@ -51,6 +55,7 @@ interface Props {
 }
 
 function PageViewImpl({
+  documentId,
   pdf,
   slot,
   zoom,
@@ -172,6 +177,13 @@ function PageViewImpl({
       role="region"
       aria-label={label}
       data-page={pageNumber}
+      onPointerMove={(e) => {
+        if (!geometry || e.pointerType === "touch") return;
+        const box = e.currentTarget.getBoundingClientRect();
+        const [x, y] = viewportToPdfPoint([e.clientX - box.left, e.clientY - box.top], geometry);
+        reportCursor(slot.index, { x, y });
+      }}
+      onPointerLeave={() => reportCursor(slot.index, null)}
     >
       <canvas
         ref={canvasRef}
@@ -212,6 +224,9 @@ function PageViewImpl({
             }),
           )}
         </svg>
+      ) : null}
+      {geometry ? (
+        <RemoteCursors documentId={documentId} pageIndex={slot.index} vp={geometry} />
       ) : null}
       {geometry ? (
         <AnnotationLayer

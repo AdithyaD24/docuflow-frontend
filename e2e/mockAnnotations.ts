@@ -5,6 +5,7 @@
 import type { Page, Route } from "@playwright/test";
 
 import { DOC_ID, user } from "./mockApi";
+import type { MockHub } from "./mockRealtime";
 
 type Json = Record<string, unknown>;
 
@@ -16,12 +17,27 @@ export const BO = {
 
 export interface AnnotationLog {
   annotations: Map<string, Json>;
-  requests: { method: string; path: string; body: Json | null }[];
+  requests: { method: string; path: string; body: Json | null; at: number }[];
   threads: Json[];
 }
 
-export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
-  const log: AnnotationLog = { annotations: new Map(), requests: [], threads: [] };
+export function newLog(): AnnotationLog {
+  return { annotations: new Map(), requests: [], threads: [] };
+}
+
+/**
+ * `log` and `hub` may be shared by several pages: they then act like one server with several
+ * people on it (writes by one are broadcast to the others, as the API does after a commit).
+ */
+export async function mockAnnotations(
+  page: Page,
+  {
+    log = newLog(),
+    hub,
+    me = { id: user.id, name: user.name },
+  }: { log?: AnnotationLog; hub?: MockHub; me?: { id: string; name: string } } = {},
+): Promise<AnnotationLog> {
+  const emit = (type: string, data: Json) => hub?.broadcast(DOC_ID, type, data);
   const json = (route: Route, body: unknown, status = 200, headers: Record<string, string> = {}) =>
     route.fulfill({
       status,
@@ -30,11 +46,16 @@ export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
       headers,
     });
   const now = () => new Date().toISOString();
-  const author = { id: user.id, name: user.name };
+  const author = me;
   const record = (route: Route): Json | null => {
     const req = route.request();
     const body = req.postData() ? (JSON.parse(req.postData() ?? "{}") as Json) : null;
-    log.requests.push({ method: req.method(), path: new URL(req.url()).pathname, body });
+    log.requests.push({
+      method: req.method(),
+      path: new URL(req.url()).pathname,
+      body,
+      at: Date.now(),
+    });
     return body;
   };
   const live = () => [...log.annotations.values()].filter((a) => a.deleted_at === null);
@@ -42,7 +63,12 @@ export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
   await page.route(`**/api/v1/documents/${DOC_ID}/annotations`, async (route) => {
     const body = record(route);
     if (route.request().method() === "GET") {
-      return json(route, { items: live(), synced_at: now() });
+      // `?since=` returns everything changed after it, tombstones included (backend D-043).
+      const since = new URL(route.request().url()).searchParams.get("since");
+      const items = since
+        ? [...log.annotations.values()].filter((a) => String(a.updated_at) > since)
+        : live();
+      return json(route, { items, synced_at: now() });
     }
     const id = typeof body?.id === "string" ? body.id : crypto.randomUUID();
     const a = {
@@ -61,6 +87,7 @@ export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
       deleted_at: null,
     };
     log.annotations.set(id, a);
+    emit("annotation.created", a);
     return json(route, a, 201, { ETag: '"1"' });
   });
 
@@ -70,7 +97,9 @@ export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
     const a = log.annotations.get(id);
     if (!a || a.deleted_at !== null) return json(route, { code: "annotation_not_found" }, 404);
     if (route.request().method() === "DELETE") {
-      log.annotations.set(id, { ...a, deleted_at: now(), rev: Number(a.rev) + 1 });
+      const rev = Number(a.rev) + 1;
+      log.annotations.set(id, { ...a, deleted_at: now(), updated_at: now(), rev });
+      emit("annotation.deleted", { id, document_id: DOC_ID, page_index: a.page_index, rev });
       return route.fulfill({ status: 204 });
     }
     if (route.request().headers()["if-match"] !== `"${String(a.rev)}"`) {
@@ -78,6 +107,7 @@ export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
     }
     const next = { ...a, ...body, rev: Number(a.rev) + 1, updated_at: now() };
     log.annotations.set(id, next);
+    emit("annotation.updated", next);
     return json(route, next);
   });
 
@@ -86,8 +116,9 @@ export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
     const id = new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
     const a = log.annotations.get(id);
     if (!a) return json(route, { code: "annotation_not_found" }, 404);
-    const next = { ...a, deleted_at: null, rev: Number(a.rev) + 1 };
+    const next = { ...a, deleted_at: null, rev: Number(a.rev) + 1, updated_at: now() };
     log.annotations.set(id, next);
+    emit("annotation.created", next);
     return json(route, next);
   });
 
@@ -117,6 +148,7 @@ export async function mockAnnotations(page: Page): Promise<AnnotationLog> {
       ],
     };
     log.threads.push(thread);
+    emit("thread.created", thread);
     return json(route, thread, 201);
   });
 

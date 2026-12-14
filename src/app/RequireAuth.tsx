@@ -4,6 +4,8 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Spinner } from "@/components/ui/feedback";
 import { bootstrapSession } from "@/features/auth/session";
 import { useAuth } from "@/features/auth/store";
+import { LiveNotifications } from "@/features/notifications/LiveNotifications";
+import { RealtimeProvider } from "@/features/realtime/RealtimeProvider";
 
 /** Protected routes (spec Phase 1): restore the session from the refresh cookie, else sign in. */
 export function RequireAuth() {
@@ -24,7 +26,12 @@ export function RequireAuth() {
   if (status === "anonymous") {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
-  return <Outlet />;
+  return (
+    <RealtimeProvider>
+      <LiveNotifications />
+      <Outlet />
+    </RealtimeProvider>
+  );
 }
 
 /** Public auth pages: resolve the session first so signed-in users are sent on. */

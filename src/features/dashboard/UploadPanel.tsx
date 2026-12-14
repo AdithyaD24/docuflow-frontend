@@ -1,10 +1,37 @@
 import { CheckCircle2, FileUp, RotateCcw, X, XCircle } from "lucide-react";
+import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/feedback";
 import { formatBytes } from "@/lib/format";
 
-import { useUploads, type UploadItem } from "../documents/uploadStore";
+import { onJobEvent, useUploads, type UploadItem } from "../documents/uploadStore";
+import { useRealtime, useRealtimeEvent } from "../realtime/hooks";
+
+const JOB_EVENTS = ["job.progress", "job.completed", "job.failed"];
+
+/** Streams processing progress for uploads in flight (backend D-049, `job.watch`). */
+function useWatchUploadJobs(items: readonly UploadItem[]) {
+  const client = useRealtime();
+  const jobs = items
+    .filter((i) => i.status === "processing" && i.jobId)
+    .map((i) => i.jobId ?? "")
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (!client || !jobs) return;
+    const stops = jobs.split(",").map((id) => client.watchJob(id));
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [client, jobs]);
+  useRealtimeEvent(JOB_EVENTS, (msg) => {
+    const id = msg.data.job_id;
+    if (typeof id !== "string") return;
+    const progress = typeof msg.data.progress === "number" ? msg.data.progress : undefined;
+    onJobEvent(id, msg.type, progress);
+  });
+}
 
 function Row({ item }: { item: UploadItem }) {
   const { retry, cancel, dismiss } = useUploads.getState();
@@ -67,7 +94,10 @@ function Row({ item }: { item: UploadItem }) {
       <p className="text-muted-foreground text-xs">
         {item.status === "uploading" && `${formatBytes(item.loaded)} of ${formatBytes(item.size)}`}
         {item.status === "queued" && "Waiting…"}
-        {item.status === "processing" && "Scanning and processing…"}
+        {item.status === "processing" &&
+          (item.progress !== null
+            ? `Scanning and processing… ${String(item.progress)}%`
+            : "Scanning and processing…")}
         {item.status === "done" && "Ready"}
         {item.status === "cancelled" && "Cancelled"}
         {item.status === "failed" && (item.error ?? "Failed")}
@@ -79,6 +109,7 @@ function Row({ item }: { item: UploadItem }) {
 export function UploadPanel() {
   const items = useUploads((s) => s.items);
   const clearFinished = useUploads((s) => s.clearFinished);
+  useWatchUploadJobs(items);
   if (!items.length) return null;
   const busy = items.filter((i) => ["queued", "uploading", "processing"].includes(i.status)).length;
   return (

@@ -25,6 +25,9 @@ export const annotationKeys = {
   mentionable: (documentId: string, q: string) => ["mentionable", documentId, q] as const,
 };
 
+/** Per document: the server's `synced_at` from the last full fetch or delta (for `?since=`). */
+export const lastSynced = new Map<string, string>();
+
 export function fromServer(a: AnnotationOut): Annotation {
   return { ...a, geometry: a.geometry as unknown as Geometry, style: a.style ?? {} };
 }
@@ -39,6 +42,7 @@ export function useAnnotations(documentId: string, enabled: boolean) {
           params: { path: { document_id: documentId } },
         }),
       );
+      lastSynced.set(documentId, res.synced_at);
       return res.items.map(fromServer);
     },
   });

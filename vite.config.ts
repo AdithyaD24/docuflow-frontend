@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
   // The SPA calls /api on its own origin; in dev Vite proxies it to the backend, so the
   // refresh + CSRF cookies are first-party (DECISIONS F-003).
   const apiTarget = env.DEV_API_PROXY_TARGET || "http://localhost:8000";
+  const realtimeTarget = env.DEV_WS_PROXY_TARGET || "ws://localhost:8001";
   return {
     plugins: [react(), tailwindcss()],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
@@ -19,6 +20,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         "/api": { target: apiTarget, changeOrigin: false, ws: true },
         "/health": { target: apiTarget },
+        "/ws": { target: realtimeTarget, ws: true },
       },
     },
     build: {
@@ -44,6 +46,8 @@ export default defineConfig(({ mode }) => {
           "src/features/viewer/{layout,search,rangeSource}.ts": { lines: 90 },
           "src/lib/{api,lru,problem}.ts": { lines: 85 },
           "src/features/annotations/{geometry,history,mentions}.ts": { lines: 95, functions: 90 },
+          "src/lib/realtime.ts": { lines: 90, functions: 85 },
+          "src/features/realtime/presence.ts": { lines: 95 },
         },
       },
     },

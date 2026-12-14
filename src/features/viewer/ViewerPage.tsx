@@ -1,8 +1,8 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileWarning, ShieldAlert, X } from "lucide-react";
+import { FileWarning, RefreshCw, ShieldAlert, ShieldOff, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
@@ -15,6 +15,7 @@ import { permissionsFor, useAnnotationEditor } from "../annotations/store";
 import type { Annotation } from "../annotations/types";
 import { useAuth } from "../auth/store";
 import { useDocument } from "../documents/queries";
+import { useDocumentRoom, type Room } from "../realtime/useDocumentRoom";
 import { PROCESSING_STATUSES, type DocumentDetail } from "../documents/types";
 import { ContextToolbar } from "./ContextToolbar";
 import { DocumentCanvas } from "./DocumentCanvas";
@@ -114,9 +115,61 @@ function Notice() {
   );
 }
 
+function RoomBanner({ room }: { room: Room }) {
+  if (room.accessLost) {
+    return (
+      <div
+        role="alert"
+        className="bg-destructive/10 text-foreground flex items-center gap-2 border-b px-4 py-2 text-sm"
+      >
+        <ShieldOff className="size-4" aria-hidden />
+        Your access to this document was removed. Live updates have stopped.
+        <Button asChild size="sm" variant="outline" className="ml-auto">
+          <Link to="/">Back to files</Link>
+        </Button>
+      </div>
+    );
+  }
+  if (room.newerVersion) {
+    return (
+      <div
+        role="status"
+        className="bg-primary/10 text-foreground flex items-center gap-2 border-b px-4 py-2 text-sm"
+      >
+        <RefreshCw className="size-4" aria-hidden />A newer version of this document is available.
+        <Button size="sm" className="ml-auto" onClick={room.reload}>
+          Reload
+        </Button>
+      </div>
+    );
+  }
+  return null;
+}
+
+/** `?thread=<id>` (links in mention emails and notifications) opens that conversation. */
+function useThreadLink(ready: boolean) {
+  const [params, setParams] = useSearchParams();
+  const thread = params.get("thread");
+  useEffect(() => {
+    if (!thread || !ready) return;
+    const editor = useAnnotationEditor.getState();
+    editor.openComments(true);
+    editor.focusThread(thread);
+    setParams(
+      (p) => {
+        p.delete("thread");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [thread, ready, setParams]);
+}
+
 export function ViewerPage() {
   const { documentId = "" } = useParams();
   const doc = useDocument(documentId);
+  const room = useDocumentRoom(doc.data?.id, doc.data !== undefined);
+  useThreadLink(doc.data?.status === "ready");
   const { pdf, error, retry } = usePdf(doc.data);
   const thumbnailsOpen = useViewer((s) => s.thumbnailsOpen);
   const searchOpen = useViewer((s) => s.searchOpen);
@@ -206,12 +259,13 @@ export function ViewerPage() {
       </div>
     );
   } else {
-    body = <DocumentCanvas pdf={pdf} pages={pages} annotations={annotations} />;
+    body = <DocumentCanvas pdf={pdf} pages={pages} annotations={annotations} documentId={d.id} />;
   }
 
   return (
     <div className="flex h-full flex-col">
       <TopBar doc={d} />
+      <RoomBanner room={room} />
       <ContextToolbar pdf={pdf} documentId={d.id} fileName={d.name} />
       <div className="flex min-h-0 flex-1">
         <LeftRail />

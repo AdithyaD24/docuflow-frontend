@@ -16,7 +16,8 @@ USER nginx
 COPY infra/nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 ENV API_UPSTREAM=http://api:8000 \
+    REALTIME_UPSTREAM=http://realtime:8001 \
     S3_ORIGIN=http://localhost:9000 \
-    NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|S3_ORIGIN)$"
+    NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|REALTIME_UPSTREAM|S3_ORIGIN)$"
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:8080/healthz || exit 1

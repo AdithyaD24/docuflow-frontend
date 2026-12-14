@@ -16,6 +16,8 @@ export interface UploadItem {
   error: string | null;
   documentId: string | null;
   jobId: string | null;
+  /** Server-side processing progress (0–100) pushed over the socket, if any. */
+  progress: number | null;
 }
 
 interface Internal {
@@ -40,6 +42,32 @@ const MAX_PARALLEL_FILES = 2;
 const internals = new Map<string, Internal>();
 const listeners = new Set<(documentId: string) => void>();
 
+const wakers = new Map<string, () => void>();
+
+/** A pushed `job.*` event: show progress, and re-check the job now instead of at the next poll. */
+export function onJobEvent(jobId: string, type: string, progress?: number): void {
+  if (type === "job.progress" && typeof progress === "number") {
+    useUploads.setState((s) => ({
+      items: s.items.map((i) => (i.jobId === jobId ? { ...i, progress } : i)),
+    }));
+    return;
+  }
+  wakers.get(jobId)?.();
+}
+
+/** Sleep `ms`, or less if the job's waker fires first. */
+function nap(jobId: string, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      wakers.delete(jobId);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    wakers.set(jobId, done);
+  });
+}
+
 /** Notified when an upload's ingest job settles (to refresh document lists). */
 export function onUploadSettled(fn: (documentId: string) => void): () => void {
   listeners.add(fn);
@@ -63,8 +91,9 @@ export const useUploads = create<UploadState>()((set, get) => {
   };
 
   const pollJob = async (id: string, jobId: string, signal: AbortSignal) => {
-    for (let delay = 1000; !signal.aborted; delay = Math.min(delay * 1.5, 5000)) {
-      await new Promise((r) => setTimeout(r, delay));
+    // Pushed events wake this loop early; polling stays as the fallback when the socket is down.
+    for (let delay = 1000; !signal.aborted; delay = Math.min(delay * 1.5, 10_000)) {
+      await nap(jobId, delay);
       const job = await unwrap(
         api.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id: jobId } } }),
       );
@@ -153,6 +182,7 @@ export const useUploads = create<UploadState>()((set, get) => {
           error: valid ? null : "Only PDF files can be uploaded",
           documentId: null,
           jobId: null,
+          progress: null,
         };
       });
       set((s) => ({ items: [...added, ...s.items] }));
@@ -164,7 +194,7 @@ export const useUploads = create<UploadState>()((set, get) => {
       ctx.controller = new AbortController();
       const item = get().items.find((i) => i.id === id);
       if (item?.jobId) ctx.transfer = null; // processing failed: start over as a new document
-      patch(id, { status: "queued", error: null, jobId: null });
+      patch(id, { status: "queued", error: null, jobId: null, progress: null });
       pump();
     },
     cancel: (id) => {

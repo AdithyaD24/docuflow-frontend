@@ -13,7 +13,6 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
-import { initials } from "@/app/UserMenu";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,11 +22,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip } from "@/components/ui/tooltip";
-import { useAuth } from "@/features/auth/store";
 import { timeAgo } from "@/lib/format";
 import { errorMessage } from "@/lib/problem";
 
 import { useRenameDocument } from "../documents/queries";
+import { NotificationBell } from "../notifications/NotificationBell";
+import { ConnectionBadge } from "../realtime/ConnectionBadge";
+import { PresenceAvatars } from "../realtime/PresenceAvatars";
 import type { DocumentDetail } from "../documents/types";
 import { copyLink, download, printDocument } from "./actions";
 
@@ -85,7 +86,6 @@ function EditableName({ doc }: { doc: DocumentDetail }) {
 }
 
 export function TopBar({ doc }: { doc: DocumentDetail }) {
-  const user = useAuth((s) => s.user);
   const navigate = useNavigate();
   return (
     <header className="border-border bg-background flex h-12 shrink-0 items-center gap-2 border-b px-2">
@@ -112,15 +112,9 @@ export function TopBar({ doc }: { doc: DocumentDetail }) {
       </Tooltip>
 
       <div className="ml-auto flex items-center gap-2">
-        <div className="flex -space-x-2" aria-label="People viewing this document">
-          {user ? (
-            <Tooltip content={`${user.name} (you)`}>
-              <span className="bg-primary text-primary-foreground ring-background flex size-7 items-center justify-center rounded-full text-[11px] font-semibold ring-2">
-                {initials(user.name)}
-              </span>
-            </Tooltip>
-          ) : null}
-        </div>
+        <ConnectionBadge />
+        <PresenceAvatars documentId={doc.id} />
+        <NotificationBell />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label="More actions">

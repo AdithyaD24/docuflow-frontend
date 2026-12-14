@@ -157,3 +157,60 @@ HTML.
 The Annotate group shows tools only to commenters and up. Deleting or moving other people's
 annotations is offered to editors and owners, and redaction to editors. The server enforces the
 same rules (backend D-040); the UI just doesn't offer what would be refused.
+
+## Phase 5 — Real-time collaboration & notifications
+
+### F-020 One socket per tab, owned by a small framework-free client
+
+`src/lib/realtime.ts` owns the WebSocket; React only subscribes. Every connection attempt
+fetches a fresh one-time ticket (backend D-046), so a ticket is never reused and no token
+appears in a URL. A ticket request that returns 401 means the session ended, and the client
+stops. Any other failure is retried with exponential backoff (0.5 s × 2ⁿ, capped at 15 s) and
+full jitter, so a gateway restart doesn't bring every tab back in the same second. The
+browser's `online` event skips the wait. Rooms and job watches are reference counted, and are
+rejoined after every reconnect.
+
+### F-021 Missed events are refetched, not replayed
+
+The cache is never trusted across a gap. After a (re)join, or a `resync` message from the
+gateway, the viewer fetches `?since=<synced_at>` and merges by id and `rev` (`mergeAnnotations`):
+newer revisions win, tombstones remove, and duplicates and our own echoes are no-ops. A pending
+optimistic create is replaced by the server's copy. Threads and the document are simply
+refetched, because they are small. The inbox refetches on reconnect. If the server goes quiet
+for 2.5 heartbeats, the client treats the link as dead and reconnects without waiting for a
+`close` event that a half-open TCP connection may never deliver.
+
+### F-022 Presence and cursors
+
+Presence is per connection: two tabs are two cursors but one avatar. Cursors travel in PDF
+points with the page index (backend D-048) and are converted with the page's own viewport
+transform. They land on the same word for everyone, whatever each person's zoom or rotation.
+Updates are throttled to 20 Hz on the trailing edge, so the final position always arrives.
+Clicking an avatar jumps to that person's page. Touch pointers don't broadcast a cursor.
+
+### F-023 Notifications
+
+The bell reads `GET /notifications`. Live `notification.new` events are prepended to the cached
+inbox and shown as a toast with an "Open" action. Marking read is optimistic. Mention links go to
+`/d/{id}?thread={thread}`, which opens the comments panel on that thread and then drops the
+parameter from the URL. Polling every 2 minutes remains as a fallback.
+
+### F-024 Upload progress over `job.watch`
+
+While an upload is processing, the panel watches its job and shows the pushed percentage. A
+`job.completed` or `job.failed` event wakes the status poll immediately. The poll stays as the
+fallback, with its interval raised to at most 10 s.
+
+### F-025 New versions are offered, not forced
+
+`document.version_created` shows "A newer version of this document is available" with a Reload
+button, instead of swapping the PDF under the reader (spec §9). If access is revoked mid-session
+(`left` with reason `forbidden`), the viewer says so and stops showing live changes.
+
+### F-026 Deployment
+
+nginx proxies `location = /ws` to `REALTIME_UPSTREAM` with upgrade headers and a 75 s read
+timeout, three heartbeats' worth. That location logs only the path, because the query string
+holds the ticket. `connect-src 'self'` already covers same-origin `ws:`/`wss:`, so the CSP is
+unchanged. In dev, Vite proxies `/ws` to `DEV_WS_PROXY_TARGET`. `VITE_WS_URL` can point at a
+separate host.

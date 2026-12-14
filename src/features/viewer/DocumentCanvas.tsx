@@ -24,13 +24,14 @@ interface Props {
   pdf: PDFDocumentProxy;
   pages: readonly PageBox[];
   annotations: readonly Annotation[];
+  documentId: string;
 }
 
 const NO_HITS: readonly SearchHit[] = [];
 const NO_ANNOTATIONS: readonly Annotation[] = [];
 
 /** Continuous vertical scroll with virtualization (spec §12: render viewport ± 2). */
-export function DocumentCanvas({ pdf, pages, annotations }: Props) {
+export function DocumentCanvas({ pdf, pages, annotations, documentId }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(scrollRef);
   const zoom = useViewer((s) => s.zoom);
@@ -173,6 +174,7 @@ export function DocumentCanvas({ pdf, pages, annotations }: Props) {
         {slots.map((slot) => (
           <PageView
             key={slot.index}
+            documentId={documentId}
             pdf={pdf}
             slot={slot}
             zoom={zoom}

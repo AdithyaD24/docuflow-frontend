@@ -16,7 +16,8 @@ PDF.js 6 · Vitest + Testing Library · Playwright
 | 2     | Library: workspaces, folders, document list (infinite scroll, search by name, sort), drag-and-drop multi-file upload (presigned PUT/multipart, per-file progress, part retries, resume), rename, trash/restore, download, job status                                                                                                                              | ✅    |
 | 3     | Viewer: PDF.js over range requests, virtualized continuous scroll (viewport ± 2), LRU bitmap cache, zoom 50–400 % / fit width / fit page, view rotation, thumbnails, page navigator, selectable text layer, in-document search (Ctrl+F), hand tool, read aloud, print, keyboard shortcuts, the reference layout (top bar, left rail, context toolbar, right rail) | ✅    |
 | 4     | Annotations: highlight/underline/strike-out from text selection, sticky notes, text boxes, ink, rectangle, ellipse, line, arrow, eraser, select/move/delete, colors and stroke widths, undo/redo, XFDF import/export; comment threads with @mentions, resolve/reopen; role-aware tools                                                                            | ✅    |
-| 5     | Real-time collaboration & notifications                                                                                                                                                                                                                                                                                                                           | next  |
+| 5     | Real-time: one WebSocket per tab (one-time tickets, backoff + jitter reconnect, heartbeat watchdog, `?since=` resync), live annotations and comments, presence avatars and live cursors, upload progress over `job.watch`, notification bell + toasts, deep links to threads                                                                                      | ✅    |
+| 6     | Page operations & versions                                                                                                                                                                                                                                                                                                                                        | next  |
 
 **Phase 3 acceptance:** a 500-page, 5.3 MB PDF shows its first page in **~0.5 s** after loading
 **0.29 MB**, measured by the Playwright suite against the production build. That run models 20 MB/s
@@ -28,6 +29,14 @@ checks three things. It is stored in unrotated PDF points. After zooming in, it 
 place on the page, scaled with it. After a reload, it comes back at the same pixels. Text
 highlights are checked against the fixture text's known position, and undo/redo against the
 server calls they make.
+
+**Phase 5 acceptance:** `e2e/realtime.spec.ts` opens the document in two browser contexts that
+share one mocked API and gateway. A highlight made by one person appears on the other's screen
+within 500 ms, both ways. When the gateway drops, the other client shows "Reconnecting…".
+While it is offline, a highlight is deleted and a rectangle added; on reconnect the client
+picks up both through `?since=`, without a reload. Live cursors land at the same spot on the
+page, and avatars update when someone leaves. The backend's `tests/integration/test_realtime_flow.py`
+checks the same 500 ms budget end to end against Postgres, Redis and a real gateway.
 
 ## Run it
 
@@ -78,6 +87,7 @@ infra/            frontend Dockerfile, nginx config (CSP, SPA fallback, /api pro
 ```bash
 docker build -f infra/docker/frontend.Dockerfile -t docuflow-frontend .
 docker run -p 8080:8080 -e API_UPSTREAM=http://host.docker.internal:8000 \
+  -e REALTIME_UPSTREAM=http://host.docker.internal:8001 \
   -e S3_ORIGIN=http://localhost:9000 docuflow-frontend
 ```
 

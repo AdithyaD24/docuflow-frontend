@@ -15,6 +15,7 @@ import { toast } from "sonner";
 
 import { usePreferences } from "@/app/preferences";
 import { UserMenu } from "@/app/UserMenu";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
@@ -178,6 +179,7 @@ export function DashboardPage({ trashed = false }: { trashed?: boolean }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
+        <NotificationBell />
         <UserMenu />
       </header>
 

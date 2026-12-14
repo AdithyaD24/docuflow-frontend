@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { Page, Route } from "@playwright/test";
 
 import { makePdf } from "./makePdf";
+import { MockHub, mockInbox } from "./mockRealtime";
 
 export const DOC_ID = "0190c0de-0000-7000-8000-000000000500";
 export const user = {
@@ -46,7 +47,17 @@ export interface MockStats {
 export async function mockBackend(
   page: Page,
   pageCount = 500,
-  { role = "owner" }: { role?: "viewer" | "commenter" | "editor" | "owner" } = {},
+  {
+    role = "owner",
+    me = user,
+    hub = new MockHub(),
+  }: {
+    role?: "viewer" | "commenter" | "editor" | "owner";
+    /** Who is signed in (a second person in multi-user tests). */
+    me?: { id: string; name: string; email: string };
+    /** The realtime gateway; tests that share one see each other's events. */
+    hub?: MockHub;
+  } = {},
 ): Promise<MockStats> {
   // PDF_FIXTURE lets a local run use a qpdf-linearized file, like the ones ingest produces.
   const pdf = process.env.PDF_FIXTURE
@@ -66,9 +77,12 @@ export async function mockBackend(
     .context()
     .addCookies([{ name: "docuflow_csrf", value: "csrf", url: "http://localhost:4173" }]);
 
+  const signedIn = { ...user, ...me };
   await page.route("**/api/v1/auth/refresh", (r) =>
-    json(r, { access_token: "tok", token_type: "bearer", expires_in: 900, user }),
+    json(r, { access_token: "tok", token_type: "bearer", expires_in: 900, user: signedIn }),
   );
+  await hub.attach(page, { id: signedIn.id, name: signedIn.name });
+  await mockInbox(page);
   await page.route(`**/api/v1/documents/${DOC_ID}`, (r) =>
     json(r, {
       id: DOC_ID,

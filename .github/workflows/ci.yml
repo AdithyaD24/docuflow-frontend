@@ -67,7 +67,7 @@ jobs:
           cache-to: type=gha,mode=max
       - name: Smoke test (nginx config, SPA fallback, security headers)
         run: |
-          docker run -d --name web -p 8080:8080 -e API_UPSTREAM=http://127.0.0.1:9 docuflow-frontend:ci
+          docker run -d --name web -p 8080:8080 -e API_UPSTREAM=http://127.0.0.1:9 -e REALTIME_UPSTREAM=http://127.0.0.1:9 docuflow-frontend:ci
           for i in $(seq 1 20); do curl -fs http://localhost:8080/healthz && break; sleep 1; done
           curl -fsS -D headers.txt http://localhost:8080/d/some-document -o index.html
           grep -q '<div id="root">' index.html

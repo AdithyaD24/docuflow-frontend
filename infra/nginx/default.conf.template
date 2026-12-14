@@ -1,4 +1,10 @@
-# Rendered by the nginx image's envsubst step (only API_UPSTREAM and S3_ORIGIN are substituted).
+# Rendered by the nginx image's envsubst step (only API_UPSTREAM, REALTIME_UPSTREAM and S3_ORIGIN
+# are substituted).
+
+# WebSocket URLs carry a one-time ticket: log the path, never the query string.
+log_format no_query '$remote_addr - [$time_local] "$request_method $uri" $status $body_bytes_sent '
+                    '$request_time "$http_user_agent"';
+
 server {
     listen 8080;
     server_name _;
@@ -32,6 +38,22 @@ server {
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection $http_connection;
         client_max_body_size 1m; # file bytes never pass through the API (presigned uploads)
+    }
+
+    # Realtime gateway (separate process, backend spec §4). Heartbeats every 25 s keep the
+    # connection busier than the read timeout.
+    location = /ws {
+        proxy_pass ${REALTIME_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 75s;
+        proxy_send_timeout 75s;
+        access_log /var/log/nginx/access.log no_query;
     }
 
     # Hashed assets are immutable.

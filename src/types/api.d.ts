@@ -681,6 +681,57 @@ export interface paths {
     patch: operations["update_comment_api_v1_comments__comment_id__patch"];
     trace?: never;
   };
+  "/api/v1/notifications": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** My notifications */
+    get: operations["list_notifications_api_v1_notifications_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/notifications/read": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mark notifications read */
+    post: operations["mark_read_api_v1_notifications_read_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/realtime/ticket": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** One-time WebSocket ticket (60 s), so the access token never appears in a URL */
+    post: operations["create_ticket_api_v1_realtime_ticket_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1178,6 +1229,19 @@ export interface components {
       /** Password */
       password: string;
     };
+    /**
+     * MarkRead
+     * @description Either `ids` (at most 100) or `all: true`.
+     */
+    MarkRead: {
+      /** Ids */
+      ids?: string[] | null;
+      /**
+       * All
+       * @default false
+       */
+      all: boolean;
+    };
     /** MemberAdd */
     MemberAdd: {
       /**
@@ -1228,6 +1292,39 @@ export interface components {
       features: components["schemas"]["FeatureFlags"];
       /** Upload Max Bytes */
       upload_max_bytes: number;
+    };
+    /** NotificationOut */
+    NotificationOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Type
+       * @description e.g. comment.mention, workspace.member_added, document.failed
+       */
+      type: string;
+      /** Payload */
+      payload: {
+        [key: string]: unknown;
+      };
+      /** Read At */
+      read_at: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /** NotificationPage */
+    NotificationPage: {
+      /** Items */
+      items: components["schemas"]["NotificationOut"][];
+      /** Next Cursor */
+      next_cursor?: string | null;
+      /** Unread Count */
+      unread_count: number;
     };
     /** PageOut */
     PageOut: {
@@ -1299,6 +1396,16 @@ export interface components {
       checks: {
         [key: string]: components["schemas"]["CheckResult"];
       };
+    };
+    /** RealtimeTicket */
+    RealtimeTicket: {
+      /**
+       * Ticket
+       * @description Pass as `/ws?ticket=…` within `expires_in` seconds; single use
+       */
+      ticket: string;
+      /** Expires In */
+      expires_in: number;
     };
     /** RegisterRequest */
     RegisterRequest: {
@@ -1381,6 +1488,11 @@ export interface components {
        */
       expires_in: number;
       user: components["schemas"]["UserOut"];
+    };
+    /** UnreadCount */
+    UnreadCount: {
+      /** Unread Count */
+      unread_count: number;
     };
     /** UploadComplete */
     UploadComplete: {
@@ -6053,6 +6165,137 @@ export interface operations {
       };
       /** @description Precondition Required */
       428: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_notifications_api_v1_notifications_get: {
+    parameters: {
+      query?: {
+        cursor?: string | null;
+        unread?: boolean;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["NotificationPage"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  mark_read_api_v1_notifications_read_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MarkRead"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UnreadCount"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  create_ticket_api_v1_realtime_ticket_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RealtimeTicket"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
         headers: {
           [name: string]: unknown;
         };
