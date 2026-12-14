@@ -9,6 +9,7 @@ import type { ServerMessage } from "@/lib/realtime";
 
 import { annotationKeys } from "../annotations/api";
 import { keys as documentKeys } from "../documents/queries";
+import { isOwnJob, versionKeys } from "../pageops/api";
 import { useViewer } from "../viewer/store";
 import { useRealtime } from "./hooks";
 import { toPeer, usePresence, type Peer } from "./presence";
@@ -103,7 +104,15 @@ export function useDocumentRoom(documentId: string | undefined, enabled: boolean
         }),
       ),
       client.on("document.version_created", (m) => {
-        if (m.data.document_id === documentId) setState((s) => ({ ...s, newerVersion: true }));
+        if (m.data.document_id !== documentId) return;
+        void qc.invalidateQueries({ queryKey: versionKeys.list(documentId) });
+        if (isOwnJob(m.data.job_id)) {
+          // Our own change: load it right away (F-028).
+          void qc.invalidateQueries({ queryKey: documentKeys.document(documentId) });
+          void qc.invalidateQueries({ queryKey: annotationKeys.list(documentId) });
+        } else {
+          setState((s) => ({ ...s, newerVersion: true }));
+        }
       }),
       // After a drop the room is rejoined automatically (`joined` resyncs); a `resync` from
       // the gateway means events were lost while the socket stayed up.

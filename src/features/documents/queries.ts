@@ -177,10 +177,13 @@ export function useCreateFolder() {
 }
 
 /** Open a short-lived download URL (audited server side) in a new tab. */
-export async function downloadDocument(id: string): Promise<void> {
+export async function downloadDocument(id: string, version?: number): Promise<void> {
   const d = await unwrap(
-    api.GET("/api/v1/documents/{document_id}/download", { params: { path: { document_id: id } } }),
+    api.GET("/api/v1/documents/{document_id}/download", {
+      params: { path: { document_id: id }, query: version ? { version } : {} },
+    }),
   );
+  if (!("url" in d)) throw new Error("Unexpected export job; use Download with annotations");
   const a = document.createElement("a");
   a.href = d.url;
   a.rel = "noopener";

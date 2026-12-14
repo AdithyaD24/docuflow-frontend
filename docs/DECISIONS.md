@@ -214,3 +214,44 @@ timeout, three heartbeats' worth. That location logs only the path, because the 
 holds the ticket. `connect-src 'self'` already covers same-origin `ws:`/`wss:`, so the CSP is
 unchanged. In dev, Vite proxies `/ws` to `DEV_WS_PROXY_TARGET`. `VITE_WS_URL` can point at a
 separate host.
+
+## Phase 6 — Page operations & versions
+
+### F-027 Jobs: push first, poll as truth
+
+`waitForJob` subscribes with `job.watch` and listens for `job.*` events, but the result always
+comes from `GET /jobs/{id}`. Events only wake the poller early. Polls back off from 0.7 s to
+5 s. A lost event therefore delays a result by at most one poll and never loses it, and the same
+code works when the socket is down. `useJobRunner` wraps it with one toast per job (progress,
+then success or the server's error) and invalidates the document, annotation and version
+caches the job touched.
+
+### F-028 Our own new versions load at once
+
+F-025 still applies to other people's changes: they get the "newer version" banner. A version
+made by a job this tab started (`ownJobs`) reloads straight away, because the person just asked
+for it. The organize grid is keyed by version number, so any new version resets its working
+copy instead of applying stale page numbers.
+
+### F-029 Organize grid
+
+A working copy of tiles (`organize.ts`, pure and unit-tested) with reorder (dnd-kit sortable,
+pointer and keyboard), rotation and delete toggles. Nothing is sent until **Apply**, which posts
+the final page list as one `pages/organize` job (spec §12). The page grid uses the ingest
+thumbnails rotated by CSS. Insert is disabled while there are unapplied changes, so page
+numbers keep meaning the current version. Extract, split and merge never change this document
+and are always available; they create new documents and open the first one.
+
+### F-030 Idempotency keys from the client
+
+Each user action gets a `crypto.randomUUID()` `Idempotency-Key`. Apply keeps its key until the
+request settles, so a retried request (network blip, double submit) maps to the same job. The
+next Apply gets a new key, and the server rejects reuse with a different body.
+
+### F-031 Export and history
+
+The ⋯ menu has _Download with annotations_ (native PDF annotations), _Download flattened_,
+_Version history_ and _Compress_. "Edited … ago" also opens the history panel. Exports run as
+jobs and then save the file through the job's short-lived download URL. The history panel lists
+versions newest first, with download per version and restore for editors (restore creates a new
+version server side).

@@ -17,6 +17,9 @@ import { useAuth } from "../auth/store";
 import { useDocument } from "../documents/queries";
 import { useDocumentRoom, type Room } from "../realtime/useDocumentRoom";
 import { PROCESSING_STATUSES, type DocumentDetail } from "../documents/types";
+import { OrganizeView } from "../pageops/OrganizeView";
+import { usePageOpsUi } from "../pageops/store";
+import { VersionsPanel } from "../pageops/VersionsPanel";
 import { ContextToolbar } from "./ContextToolbar";
 import { DocumentCanvas } from "./DocumentCanvas";
 import type { PageBox } from "./layout";
@@ -174,6 +177,8 @@ export function ViewerPage() {
   const thumbnailsOpen = useViewer((s) => s.thumbnailsOpen);
   const searchOpen = useViewer((s) => s.searchOpen);
   const commentsOpen = useAnnotationEditor((s) => s.commentsOpen);
+  const group = useViewer((s) => s.group);
+  const versionsOpen = usePageOpsUi((s) => s.versionsOpen);
   const reset = useViewer((s) => s.reset);
   const annotations = useAnnotationSession(doc.data);
   useViewerShortcuts();
@@ -258,6 +263,8 @@ export function ViewerPage() {
         <Spinner label="Loading pages" />
       </div>
     );
+  } else if (group === "organize") {
+    body = <OrganizeView key={`${d.id}:${String(d.current_version?.version_number)}`} doc={d} />;
   } else {
     body = <DocumentCanvas pdf={pdf} pages={pages} annotations={annotations} documentId={d.id} />;
   }
@@ -276,6 +283,7 @@ export function ViewerPage() {
         </main>
         {searchOpen && pdf ? <SearchPanel /> : null}
         {commentsOpen && d.status === "ready" ? <CommentsPanel documentId={d.id} /> : null}
+        {versionsOpen && d.status === "ready" ? <VersionsPanel doc={d} /> : null}
         <RightRail documentId={d.id} />
       </div>
     </div>

@@ -42,13 +42,7 @@ const GROUPS: { id: ToolGroup; label: string; icon: ReactNode; ready: boolean; p
       ready: false,
       phase: "Password & redaction",
     },
-    {
-      id: "organize",
-      label: "Organize",
-      icon: <LayoutGrid />,
-      ready: false,
-      phase: "Page organizing",
-    },
+    { id: "organize", label: "Organize", icon: <LayoutGrid />, ready: true },
     { id: "explore", label: "Explore", icon: <Sparkles />, ready: false, phase: "AI assistant" },
   ];
 

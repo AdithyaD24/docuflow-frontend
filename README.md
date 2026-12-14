@@ -17,7 +17,14 @@ PDF.js 6 · Vitest + Testing Library · Playwright
 | 3     | Viewer: PDF.js over range requests, virtualized continuous scroll (viewport ± 2), LRU bitmap cache, zoom 50–400 % / fit width / fit page, view rotation, thumbnails, page navigator, selectable text layer, in-document search (Ctrl+F), hand tool, read aloud, print, keyboard shortcuts, the reference layout (top bar, left rail, context toolbar, right rail) | ✅    |
 | 4     | Annotations: highlight/underline/strike-out from text selection, sticky notes, text boxes, ink, rectangle, ellipse, line, arrow, eraser, select/move/delete, colors and stroke widths, undo/redo, XFDF import/export; comment threads with @mentions, resolve/reopen; role-aware tools                                                                            | ✅    |
 | 5     | Real-time: one WebSocket per tab (one-time tickets, backoff + jitter reconnect, heartbeat watchdog, `?since=` resync), live annotations and comments, presence avatars and live cursors, upload progress over `job.watch`, notification bell + toasts, deep links to threads                                                                                      | ✅    |
-| 6     | Page operations & versions                                                                                                                                                                                                                                                                                                                                        | next  |
+| 6     | Page operations: organize grid (drag to reorder, rotate, delete → one job), insert, extract, split, merge, compress; version history with restore; download with annotations (native or flattened); job toasts with live progress; idempotency keys                                                                                                               | ✅    |
+
+**Phase 6 acceptance:** `e2e/pageops.spec.ts` deletes and rotates pages in the organize grid and
+checks that Apply posts one organize request with an idempotency key. It also runs _Download
+with annotations_ through to a saved file, and restores an old version from the history panel.
+The backend's `tests/integration/test_page_ops_flow.py` checks that the same merge with the same
+key creates one job, and that the exported PDF carries native Highlight/Ink annotations with
+authors and comments.
 
 **Phase 3 acceptance:** a 500-page, 5.3 MB PDF shows its first page in **~0.5 s** after loading
 **0.29 MB**, measured by the Playwright suite against the production build. That run models 20 MB/s
