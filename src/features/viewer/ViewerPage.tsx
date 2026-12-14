@@ -1,5 +1,6 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { FileWarning, ShieldAlert } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { FileWarning, ShieldAlert, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -8,6 +9,11 @@ import { EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
 import { api, unwrap } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/problem";
 
+import { AnnotationOps, useAnnotations } from "../annotations/api";
+import { CommentsPanel } from "../annotations/CommentsPanel";
+import { permissionsFor, useAnnotationEditor } from "../annotations/store";
+import type { Annotation } from "../annotations/types";
+import { useAuth } from "../auth/store";
 import { useDocument } from "../documents/queries";
 import { PROCESSING_STATUSES, type DocumentDetail } from "../documents/types";
 import { ContextToolbar } from "./ContextToolbar";
@@ -71,13 +77,52 @@ function usePdf(doc: DocumentDetail | undefined) {
   };
 }
 
+const NO_ANNOTATIONS: Annotation[] = [];
+
+/** Binds the annotation editor to this document, its viewer's identity and permissions. */
+function useAnnotationSession(doc: DocumentDetail | undefined) {
+  const qc = useQueryClient();
+  const user = useAuth((s) => s.user);
+  const id = doc?.id;
+  const role = doc?.my_permission;
+  const ops = useMemo(
+    () => (id && user ? new AnnotationOps(qc, id, { id: user.id, name: user.name }) : null),
+    [qc, id, user],
+  );
+  useEffect(() => {
+    useAnnotationEditor.getState().bind(ops, user?.id ?? null, permissionsFor(role ?? "viewer"));
+    return () => useAnnotationEditor.getState().bind(null, null, permissionsFor("viewer"));
+  }, [ops, user?.id, role]);
+  const list = useAnnotations(id ?? "", doc?.status === "ready");
+  return list.data ?? NO_ANNOTATIONS;
+}
+
+function Notice() {
+  const notice = useAnnotationEditor((s) => s.notice);
+  const say = useAnnotationEditor((s) => s.say);
+  if (!notice) return null;
+  return (
+    <div
+      role="status"
+      className="bg-foreground text-background absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-md px-3 py-2 text-sm shadow-lg"
+    >
+      {notice}
+      <button type="button" aria-label="Dismiss" onClick={() => say(null)}>
+        <X className="size-4" />
+      </button>
+    </div>
+  );
+}
+
 export function ViewerPage() {
   const { documentId = "" } = useParams();
   const doc = useDocument(documentId);
   const { pdf, error, retry } = usePdf(doc.data);
   const thumbnailsOpen = useViewer((s) => s.thumbnailsOpen);
   const searchOpen = useViewer((s) => s.searchOpen);
+  const commentsOpen = useAnnotationEditor((s) => s.commentsOpen);
   const reset = useViewer((s) => s.reset);
+  const annotations = useAnnotationSession(doc.data);
   useViewerShortcuts();
   useDocumentSearch(pdf);
 
@@ -161,18 +206,22 @@ export function ViewerPage() {
       </div>
     );
   } else {
-    body = <DocumentCanvas pdf={pdf} pages={pages} />;
+    body = <DocumentCanvas pdf={pdf} pages={pages} annotations={annotations} />;
   }
 
   return (
     <div className="flex h-full flex-col">
       <TopBar doc={d} />
-      <ContextToolbar pdf={pdf} />
+      <ContextToolbar pdf={pdf} documentId={d.id} fileName={d.name} />
       <div className="flex min-h-0 flex-1">
         <LeftRail />
         {thumbnailsOpen && d.status === "ready" ? <Thumbnails doc={d} /> : null}
-        <main className="min-w-0 flex-1">{body}</main>
+        <main className="relative min-w-0 flex-1">
+          {body}
+          <Notice />
+        </main>
         {searchOpen && pdf ? <SearchPanel /> : null}
+        {commentsOpen && d.status === "ready" ? <CommentsPanel documentId={d.id} /> : null}
         <RightRail documentId={d.id} />
       </div>
     </div>

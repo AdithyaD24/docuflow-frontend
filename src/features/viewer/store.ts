@@ -2,10 +2,12 @@ import { create } from "zustand";
 
 import { clamp } from "@/lib/utils";
 
+import type { DrawingTool } from "../annotations/types";
+
 import { MAX_ZOOM, MIN_ZOOM, nextZoom } from "./layout";
 import type { SearchHit } from "./search";
 
-export type Tool = "select" | "hand";
+export type Tool = "select" | "hand" | DrawingTool;
 export type ZoomMode = "custom" | "fit-width" | "fit-page";
 export type ToolGroup =
   "popular" | "fill-sign" | "annotate" | "edit-text" | "security" | "organize" | "explore";
@@ -98,7 +100,9 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   setZoomMode: (zoomMode) => set({ zoomMode }),
   rotateView: (delta) => set({ viewRotation: (get().viewRotation + delta + 360) % 360 }),
   setTool: (tool) => set({ tool }),
-  setGroup: (group) => set({ group }),
+  // Leaving the Annotate group puts drawing tools away.
+  setGroup: (group) =>
+    set({ group, ...(group !== "annotate" && get().tool !== "hand" ? { tool: "select" } : {}) }),
   setCurrentPage: (currentPage) => {
     if (currentPage !== get().currentPage) set({ currentPage });
   },

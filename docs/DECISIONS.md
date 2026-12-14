@@ -108,3 +108,52 @@ storage origin. It also sends `frame-ancestors 'none'`, `object-src 'none'` and 
 `style-src` allows `'unsafe-inline'`, because the PDF.js text layer and Radix position elements
 with inline styles. PDF.js runtime assets (CMaps, fonts, wasm, ICC) are served from `/pdfjs/`,
 never from a CDN.
+
+## Phase 4 — Annotations & comments
+
+### F-014 One overlay per page, geometry only in PDF points
+
+Each mounted page has an SVG annotation layer above the text layer, in the page's viewport
+(CSS px). Shapes are stored in PDF points (backend D-041) and converted at draw time with the
+same transform PDF.js uses (`src/lib/pdfCoords.ts`). Gestures are converted back the same way
+(`features/annotations/geometry.ts`), so zoom and page rotation never reach stored data. Free
+text is HTML, not SVG, so it can wrap. It is laid out in the page's unrotated frame and rotated
+with the page, the way a PDF FreeText appearance would be. The E2E suite checks the
+acceptance criterion directly: a rectangle drawn on a `/Rotate 90` page is stored with swapped
+axes, scales with zoom, and returns to the same pixels after a reload.
+
+### F-015 Text markup from the browser selection
+
+Highlight, underline and strike-out use the native selection on the PDF.js text layer. The
+range's client rects are converted to PDF rects and merged per line in PDF space, which stays
+horizontal on rotated pages. Slivers and the text layer's end-of-content box are dropped.
+Selections that span pages are ignored rather than guessed at.
+
+### F-016 Optimistic writes, serialized per annotation
+
+Creates use a client-generated UUID (backend D-042), so a shape appears at once and a retry
+can't duplicate it. `AnnotationOps` updates the TanStack Query cache first and then sends the
+request. Writes to one annotation are chained, so a move made while its create is still in
+flight is sent afterwards with the right `If-Match` rev. Any failure refetches the list, so the
+screen shows the server's truth, and appears as a dismissible notice.
+
+### F-017 Undo/redo as server operations
+
+History holds actions (create, delete, update with before/after snapshots), not document
+states: undoing a create deletes, undoing a delete restores the same annotation (soft delete
+on the server), and undoing an update patches back. History holds 100 entries, applies to this
+session's own edits, and resets when the document changes. Comments are not part of undo;
+they have their own delete.
+
+### F-018 Mentions are typed as `@Name`, sent as tokens
+
+The composer shows plain `@Name` and offers people from `GET /mentionable`. On send, each picked
+person's `@Name` becomes `@[Name](user:<id>)` (backend D-044), longest names first, so neither
+renames nor similar names confuse it. Comment bodies are rendered as text segments, never as
+HTML.
+
+### F-019 Tools follow the role
+
+The Annotate group shows tools only to commenters and up. Deleting or moving other people's
+annotations is offered to editors and owners, and redaction to editors. The server enforces the
+same rules (backend D-040); the UI just doesn't offer what would be refused.

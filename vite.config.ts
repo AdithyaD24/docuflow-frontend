@@ -43,6 +43,7 @@ export default defineConfig(({ mode }) => {
           "src/lib/pdfCoords.ts": { lines: 100, functions: 100 },
           "src/features/viewer/{layout,search,rangeSource}.ts": { lines: 90 },
           "src/lib/{api,lru,problem}.ts": { lines: 85 },
+          "src/features/annotations/{geometry,history,mentions}.ts": { lines: 95, functions: 90 },
         },
       },
     },

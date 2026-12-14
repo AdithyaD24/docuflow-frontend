@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { useAnnotationEditor } from "../annotations/store";
 import { copyLink, download, printDocument } from "./actions";
 import { IconButton } from "./IconButton";
 import { useViewer, type ToolGroup } from "./store";
@@ -32,13 +33,7 @@ const GROUPS: { id: ToolGroup; label: string; icon: ReactNode; ready: boolean; p
       ready: false,
       phase: "Fill & sign",
     },
-    {
-      id: "annotate",
-      label: "Annotate",
-      icon: <Highlighter />,
-      ready: false,
-      phase: "Annotations",
-    },
+    { id: "annotate", label: "Annotate", icon: <Highlighter />, ready: true },
     { id: "edit-text", label: "Edit Text", icon: <Type />, ready: false, phase: "Text editing" },
     {
       id: "security",
@@ -91,6 +86,8 @@ export function LeftRail() {
 export function RightRail({ documentId }: { documentId: string }) {
   const searchOpen = useViewer((s) => s.searchOpen);
   const setSearchOpen = useViewer((s) => s.setSearchOpen);
+  const commentsOpen = useAnnotationEditor((s) => s.commentsOpen);
+  const openComments = useAnnotationEditor((s) => s.openComments);
   return (
     <aside
       aria-label="Document actions"
@@ -105,7 +102,12 @@ export function RightRail({ documentId }: { documentId: string }) {
       >
         <Search />
       </IconButton>
-      <IconButton side="left" label="Comments (coming soon)" disabled>
+      <IconButton
+        side="left"
+        label="Comments"
+        active={commentsOpen}
+        onClick={() => openComments(!commentsOpen)}
+      >
         <MessageSquare />
       </IconButton>
       <IconButton side="left" label="Download" onClick={() => download(documentId)}>

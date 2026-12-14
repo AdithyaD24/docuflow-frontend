@@ -1,5 +1,5 @@
 import { TextLayer, type PDFDocumentProxy, type PDFPageProxy } from "pdfjs-dist";
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 
 import { LruCache } from "@/lib/lru";
 import {
@@ -11,6 +11,8 @@ import {
 } from "@/lib/pdfCoords";
 import { cn } from "@/lib/utils";
 
+import { AnnotationLayer } from "../annotations/AnnotationLayer";
+import type { Annotation } from "../annotations/types";
 import type { PageSlot } from "./layout";
 import { markFirstPage } from "./metrics";
 import type { SearchHit } from "./search";
@@ -44,6 +46,7 @@ interface Props {
   tool: Tool;
   hits: readonly SearchHit[];
   activeOrdinal: number;
+  annotations: readonly Annotation[];
   label: string;
 }
 
@@ -56,6 +59,7 @@ function PageViewImpl({
   tool,
   hits,
   activeOrdinal,
+  annotations,
   label,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -139,13 +143,17 @@ function PageViewImpl({
   }, [page, viewRotation]);
 
   const rotation = page ? (page.rotate + viewRotation) % 360 : 0;
-  const geometry = page
-    ? viewportTransform({
-        viewBox: page.view as unknown as Rect,
-        scale: zoom * CSS_UNITS,
-        rotation,
-      })
-    : null;
+  const geometry = useMemo(
+    () =>
+      page
+        ? viewportTransform({
+            viewBox: page.view as unknown as Rect,
+            scale: zoom * CSS_UNITS,
+            rotation,
+          })
+        : null,
+    [page, zoom, rotation],
+  );
 
   return (
     <div
@@ -204,6 +212,14 @@ function PageViewImpl({
             }),
           )}
         </svg>
+      ) : null}
+      {geometry ? (
+        <AnnotationLayer
+          pageIndex={slot.index}
+          vp={geometry}
+          annotations={annotations}
+          tool={tool}
+        />
       ) : null}
     </div>
   );

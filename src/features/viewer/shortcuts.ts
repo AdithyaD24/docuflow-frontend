@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 
+import { useAnnotationEditor } from "../annotations/store";
 import { useViewer } from "./store";
 
 function isTyping(target: EventTarget | null): boolean {
@@ -22,6 +23,25 @@ export function handleViewerKey(
     return true;
   }
   if (isTyping(e.target) || e.altKey) return false;
+  const ed = useAnnotationEditor.getState();
+  if (mod && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
+    if (e.key.toLowerCase() === "y" || e.shiftKey) void ed.redo();
+    else void ed.undo();
+    return true;
+  }
+  if ((e.key === "Delete" || e.key === "Backspace") && ed.selectedId && ed.ops) {
+    const id = ed.selectedId;
+    const ops = ed.ops;
+    ed.push({ kind: "delete", id });
+    ed.select(null);
+    void ed.attempt(() => ops.remove(id));
+    return true;
+  }
+  if (e.key === "Escape" && (ed.selectedId || s.tool !== "select")) {
+    ed.select(null);
+    s.setTool("select");
+    return true;
+  }
   if (mod) {
     if (e.key === "=" || e.key === "+") s.zoomStep(1);
     else if (e.key === "-") s.zoomStep(-1);

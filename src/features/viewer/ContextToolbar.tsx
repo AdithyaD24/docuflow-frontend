@@ -24,6 +24,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import { AnnotateTools } from "../annotations/AnnotateToolbar";
+import { useAnnotationEditor } from "../annotations/store";
 import { readAloud } from "./actions";
 import { IconButton } from "./IconButton";
 import { ZOOM_STEPS } from "./layout";
@@ -124,53 +126,79 @@ function ZoomControl() {
   );
 }
 
-/** Context toolbar for the "Popular" group (spec §12). */
-export function ContextToolbar({ pdf }: { pdf: PDFDocumentProxy | null }) {
+function UndoRedo() {
+  const canUndo = useAnnotationEditor((s) => s.history.past.length > 0 && !s.busy);
+  const canRedo = useAnnotationEditor((s) => s.history.future.length > 0 && !s.busy);
+  const { undo, redo } = useAnnotationEditor.getState();
+  return (
+    <>
+      <IconButton label="Undo" shortcut="Control+Z" disabled={!canUndo} onClick={() => void undo()}>
+        <Undo2 />
+      </IconButton>
+      <IconButton label="Redo" shortcut="Control+Y" disabled={!canRedo} onClick={() => void redo()}>
+        <Redo2 />
+      </IconButton>
+    </>
+  );
+}
+
+/** Context toolbar for the active tool group (spec §12). */
+export function ContextToolbar({
+  pdf,
+  documentId,
+  fileName,
+}: {
+  pdf: PDFDocumentProxy | null;
+  documentId: string;
+  fileName: string;
+}) {
   const tool = useViewer((s) => s.tool);
+  const group = useViewer((s) => s.group);
   const thumbnailsOpen = useViewer((s) => s.thumbnailsOpen);
   const { setTool, toggleThumbnails, rotateView } = useViewer.getState();
   return (
     <div
       role="toolbar"
-      aria-label="Viewer tools"
+      aria-label={group === "annotate" ? "Annotation tools" : "Viewer tools"}
       className="border-border bg-background flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b px-2"
     >
       <IconButton label="Page thumbnails" active={thumbnailsOpen} onClick={toggleThumbnails}>
         <PanelLeft />
       </IconButton>
-      <IconButton
-        label="Read page aloud"
-        disabled={!pdf}
-        onClick={() => pdf && void readAloud(pdf, useViewer.getState().currentPage)}
-      >
-        <Volume2 />
-      </IconButton>
-      <IconButton label="Rotate view" shortcut="R" onClick={() => rotateView(90)}>
-        <RotateCw />
-      </IconButton>
-      <Separator />
-      <IconButton
-        label="Select text"
-        shortcut="V"
-        active={tool === "select"}
-        onClick={() => setTool("select")}
-      >
-        <MousePointer2 />
-      </IconButton>
-      <IconButton
-        label="Hand (pan)"
-        shortcut="H"
-        active={tool === "hand"}
-        onClick={() => setTool("hand")}
-      >
-        <Hand />
-      </IconButton>
-      <IconButton label="Undo (arrives with annotations)" shortcut="Control+Z" disabled>
-        <Undo2 />
-      </IconButton>
-      <IconButton label="Redo (arrives with annotations)" shortcut="Control+Y" disabled>
-        <Redo2 />
-      </IconButton>
+      {group === "annotate" ? (
+        <AnnotateTools documentId={documentId} fileName={fileName} />
+      ) : (
+        <>
+          <IconButton
+            label="Read page aloud"
+            disabled={!pdf}
+            onClick={() => pdf && void readAloud(pdf, useViewer.getState().currentPage)}
+          >
+            <Volume2 />
+          </IconButton>
+          <IconButton label="Rotate view" shortcut="R" onClick={() => rotateView(90)}>
+            <RotateCw />
+          </IconButton>
+          <Separator />
+          <IconButton
+            label="Select text"
+            shortcut="V"
+            active={tool === "select"}
+            onClick={() => setTool("select")}
+          >
+            <MousePointer2 />
+          </IconButton>
+          <IconButton
+            label="Hand (pan)"
+            shortcut="H"
+            active={tool === "hand"}
+            onClick={() => setTool("hand")}
+          >
+            <Hand />
+          </IconButton>
+        </>
+      )}
+      <UndoRedo />
       <Separator />
       <ZoomControl />
       <Separator />

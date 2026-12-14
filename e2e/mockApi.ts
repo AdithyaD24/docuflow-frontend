@@ -5,7 +5,7 @@ import type { Page, Route } from "@playwright/test";
 import { makePdf } from "./makePdf";
 
 export const DOC_ID = "0190c0de-0000-7000-8000-000000000500";
-const user = {
+export const user = {
   id: "0190c0de-0000-7000-8000-0000000000aa",
   email: "ada@example.com",
   name: "Ada Lovelace",
@@ -43,7 +43,11 @@ export interface MockStats {
 }
 
 /** A fake backend + object store for the viewer (no network, deterministic). */
-export async function mockBackend(page: Page, pageCount = 500): Promise<MockStats> {
+export async function mockBackend(
+  page: Page,
+  pageCount = 500,
+  { role = "owner" }: { role?: "viewer" | "commenter" | "editor" | "owner" } = {},
+): Promise<MockStats> {
   // PDF_FIXTURE lets a local run use a qpdf-linearized file, like the ones ingest produces.
   const pdf = process.env.PDF_FIXTURE
     ? readFileSync(process.env.PDF_FIXTURE)
@@ -80,7 +84,7 @@ export async function mockBackend(page: Page, pageCount = 500): Promise<MockStat
       created_at: "2026-01-01T00:00:00Z",
       updated_at: "2026-01-02T00:00:00Z",
       deleted_at: null,
-      my_permission: "owner",
+      my_permission: role,
       current_version: {
         id: user.id,
         version_number: 1,

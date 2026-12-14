@@ -3,6 +3,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { useAnnotationEditor } from "../annotations/store";
+import type { Annotation } from "../annotations/types";
+
 import {
   anchoredScrollTop,
   computeLayout,
@@ -20,12 +23,14 @@ import { useDebouncedValue, useElementSize } from "./useElementSize";
 interface Props {
   pdf: PDFDocumentProxy;
   pages: readonly PageBox[];
+  annotations: readonly Annotation[];
 }
 
 const NO_HITS: readonly SearchHit[] = [];
+const NO_ANNOTATIONS: readonly Annotation[] = [];
 
 /** Continuous vertical scroll with virtualization (spec §12: render viewport ± 2). */
-export function DocumentCanvas({ pdf, pages }: Props) {
+export function DocumentCanvas({ pdf, pages, annotations }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(scrollRef);
   const zoom = useViewer((s) => s.zoom);
@@ -118,6 +123,16 @@ export function DocumentCanvas({ pdf, pages }: Props) {
   }, [search.hits]);
   const activeHit = search.hits[search.active];
 
+  const annotationsByPage = useMemo(() => {
+    const map = new Map<number, Annotation[]>();
+    for (const a of annotations) {
+      const list = map.get(a.page_index) ?? [];
+      list.push(a);
+      map.set(a.page_index, list);
+    }
+    return map;
+  }, [annotations]);
+
   const slots = range ? layout.slots.slice(range.renderFrom, range.renderTo + 1) : [];
 
   return (
@@ -131,6 +146,9 @@ export function DocumentCanvas({ pdf, pages }: Props) {
       aria-label="Document pages"
       onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
       onPointerDown={(e) => {
+        if (tool === "select" && !(e.target as Element).closest("[data-annotation-id]")) {
+          useAnnotationEditor.getState().select(null);
+        }
         if (tool !== "hand" || e.button !== 0) return;
         const el = e.currentTarget;
         drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
@@ -163,6 +181,7 @@ export function DocumentCanvas({ pdf, pages }: Props) {
             tool={tool}
             hits={hitsByPage.get(slot.index) ?? NO_HITS}
             activeOrdinal={activeHit?.pageIndex === slot.index ? activeHit.ordinal : -1}
+            annotations={annotationsByPage.get(slot.index) ?? NO_ANNOTATIONS}
             label={`Page ${slot.index + 1} of ${layout.slots.length}`}
           />
         ))}
