@@ -20,6 +20,13 @@ PDF.js 6 · Vitest + Testing Library · Playwright
 | 6     | Page operations: organize grid (drag to reorder, rotate, delete → one job), insert, extract, split, merge, compress; version history with restore; download with annotations (native or flattened); job toasts with live progress; idempotency keys                                                                                                                                | ✅    |
 | 7     | Sharing and security: share dialog (invite by email with roles, change/remove, pending invitations, share links with role/password/expiry, copy once, revoke), `/s#token` share page with password prompt and read-only guest viewer, Security tools (mark text or area for redaction, apply permanently with optional history purge, password-protected download), activity panel | ✅    |
 | 8     | Fill & sign: AcroForm inputs placed over the page from PDF points (text, multiline, checkbox, radio, list), saved per field with live updates; signature pad (draw or type, saved for reuse) and one-click placement; Make searchable (OCR) for scans; global search with page snippets that opens the page and highlights the word                                                | ✅    |
+| 9     | AI assistant: chat about the document with answers streamed over SSE and numbered citations that jump to the cited page; summary (short/detailed); field extraction; AI-suggested redactions turned into ordinary redaction marks; usage shown; everything hidden or explained when AI is off or the document is a scan                                                            | ✅    |
+
+**Phase 9 acceptance:** the backend's `tests/integration/test_ai_flow.py` checks that chat
+cites the correct pages and that every AI endpoint answers 503 while the rest of the API works
+when AI is off. `e2e/ai.spec.ts` covers the browser side: a streamed answer whose citation
+opens page 2 with the passage found, summary and extraction jobs, suggested redactions becoming
+marks, and the viewer working normally with AI turned off.
 
 **Phase 8 acceptance:** "a scanned PDF becomes searchable" is checked end to end by the
 backend's `tests/integration/test_fill_sign_flow.py`, which runs in CI with Tesseract. It uploads

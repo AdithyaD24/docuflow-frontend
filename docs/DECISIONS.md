@@ -357,3 +357,37 @@ hits from `/search`.
   checkbox click. Only the last save still in flight writes the server's snapshot into the
   cache, so an older response can't undo a newer change. Optimistic writes happen
   synchronously and never revert a fetch that is in flight.
+
+## F-041 — Chat answers are read from a POST stream (Phase 9)
+
+- **Why not `EventSource`:** the answer endpoint is a POST with a JSON body and needs the
+  in-memory bearer token, and `EventSource` can only GET without headers. A token in the URL
+  is not allowed (CLAUDE.md).
+- **How:** `askQuestion` uses `authFetch`, reads the body through `TextDecoderStream`, and
+  parses it with a small tested SSE parser (`sse.ts`). Pings are ignored.
+- **When the stream drops:** the user gets an error and the question goes back in the box.
+  The worker still stores the answer, so it shows up once the messages list is refetched.
+
+## F-042 — Citations are buttons, never HTML (Phase 9)
+
+- **Rendering:** answer text is rendered as React text. Citation markers go at the end of the
+  character spans the backend sends. Each marker is a button labelled "Source N: page P".
+- **Clicking a marker:** it opens Find with the first words of the cited snippet and scrolls
+  to that page, so the reader can check the claim.
+
+## F-043 — AI redaction suggestions only create marks (Phase 9)
+
+- **What happens:** "Suggest redactions with AI" shows what the model found, with checkboxes.
+  The chosen items become ordinary redaction annotations, which the user can review, move or
+  delete.
+- **What doesn't:** nothing is removed until the user runs "Apply redactions" (security over
+  convenience; same as the backend's D-069).
+- **Where it shows:** the button only appears when AI is enabled and is disabled for
+  non-editors.
+
+## F-044 — AI off is a first-class state (Phase 9)
+
+- **How it's detected:** `GET /ai/status` decides.
+- **When off:** the panel explains that AI is off, the Explore buttons are disabled, and the
+  suggestion button is hidden. Nothing else changes.
+- **Scans:** a scanned document points the user to Make searchable instead of failing.

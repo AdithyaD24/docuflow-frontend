@@ -9,6 +9,8 @@ import { api, unwrap } from "@/lib/api";
 import { ApiError, errorMessage } from "@/lib/problem";
 
 import { AnnotationOps, useAnnotations } from "../annotations/api";
+import { AiPanel } from "../ai/AiPanel";
+import { useAiPanel } from "../ai/store";
 import { CommentsPanel } from "../annotations/CommentsPanel";
 import { permissionsFor, useAnnotationEditor } from "../annotations/store";
 import type { Annotation } from "../annotations/types";
@@ -180,6 +182,7 @@ export function ViewerPage() {
   const group = useViewer((s) => s.group);
   const versionsOpen = usePageOpsUi((s) => s.versionsOpen);
   const activityOpen = useActivityUi((s) => s.open);
+  const aiOpen = useAiPanel((s) => s.open);
   const reset = useViewer((s) => s.reset);
   const annotations = useAnnotationSession(doc.data);
   useViewerShortcuts();
@@ -285,6 +288,7 @@ export function ViewerPage() {
         {searchOpen && pdf ? <SearchPanel /> : null}
         {commentsOpen && d.status === "ready" ? <CommentsPanel documentId={d.id} /> : null}
         {versionsOpen && d.status === "ready" ? <VersionsPanel doc={d} /> : null}
+        {aiOpen && d.status === "ready" ? <AiPanel doc={d} /> : null}
         {activityOpen && (d.my_permission === "editor" || d.my_permission === "owner") ? (
           <ActivityPanel documentId={d.id} />
         ) : null}

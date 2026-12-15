@@ -9,6 +9,7 @@ import { useAnnotations } from "../annotations/api";
 import { useAnnotationEditor } from "../annotations/store";
 import type { DocumentDetail } from "../documents/types";
 import { useDocumentActions } from "../pageops/useDocumentActions";
+import { SuggestRedactions } from "../ai/RedactionSuggestions";
 import { IconButton } from "../viewer/IconButton";
 import { useViewer } from "../viewer/store";
 import { passwordProblem } from "./password";
@@ -178,6 +179,7 @@ export function SecurityTools({ doc }: { doc: DocumentDetail }) {
       >
         <SquareDashed />
       </IconButton>
+      <SuggestRedactions documentId={doc.id} disabled={!can.redact} />
       <IconButton label="Eraser" active={tool === "eraser"} onClick={() => setTool("eraser")}>
         <Eraser />
       </IconButton>

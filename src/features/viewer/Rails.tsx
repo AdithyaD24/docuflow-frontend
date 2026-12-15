@@ -18,6 +18,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
+import { useAiPanel } from "../ai/store";
 import { useAnnotationEditor } from "../annotations/store";
 import { copyLink, download, printDocument } from "./actions";
 import { IconButton } from "./IconButton";
@@ -31,7 +32,7 @@ const GROUPS: { id: ToolGroup; label: string; icon: ReactNode; ready: boolean; p
     { id: "edit-text", label: "Edit Text", icon: <Type />, ready: false, phase: "Text editing" },
     { id: "security", label: "Security", icon: <ShieldCheck />, ready: true },
     { id: "organize", label: "Organize", icon: <LayoutGrid />, ready: true },
-    { id: "explore", label: "Explore", icon: <Sparkles />, ready: false, phase: "AI assistant" },
+    { id: "explore", label: "Explore", icon: <Sparkles />, ready: true },
   ];
 
 /** Left rail: tool groups (spec §12). Groups light up as their phases ship. */
@@ -70,6 +71,9 @@ export function RightRail({ documentId }: { documentId: string }) {
   const setSearchOpen = useViewer((s) => s.setSearchOpen);
   const commentsOpen = useAnnotationEditor((s) => s.commentsOpen);
   const openComments = useAnnotationEditor((s) => s.openComments);
+  const aiOpen = useAiPanel((s) => s.open);
+  const showAi = useAiPanel((s) => s.show);
+  const closeAi = useAiPanel((s) => s.close);
   return (
     <aside
       aria-label="Document actions"
@@ -107,7 +111,12 @@ export function RightRail({ documentId }: { documentId: string }) {
         <Link2 />
       </IconButton>
       <div className="mt-auto" />
-      <IconButton side="left" label="AI assistant (coming soon)" disabled>
+      <IconButton
+        side="left"
+        label="AI assistant"
+        active={aiOpen}
+        onClick={() => (aiOpen ? closeAi() : showAi(useAiPanel.getState().tab))}
+      >
         <Bot />
       </IconButton>
       <IconButton side="left" label="Request signatures (coming soon)" disabled>
