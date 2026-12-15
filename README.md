@@ -112,6 +112,14 @@ development Vite proxies it, and in production nginx (or CloudFront) does.
 | `npm run api:pull` | Fetch the backend's OpenAPI (`API_URL`, default `http://localhost:8000`) and regenerate `src/types/api.d.ts`                  |
 | `npm run build`    | Production build into `dist/` (copies the PDF.js runtime assets to `public/pdfjs`)                                            |
 
+**Docker:**
+
+- **Try the production image locally:** `docker compose up --build` serves the nginx image on
+  http://localhost:8080. It proxies `/api` and `/ws` to a backend on ports 8000 and 8001; see
+  the comments in `docker-compose.yml` for the backend's CORS settings.
+- **Full single-server deployment** (backend, this image and HTTPS): use
+  `docker-compose.prod.yml` in docuflow-backend.
+
 ## Layout
 
 ```

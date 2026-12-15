@@ -416,3 +416,13 @@ hits from `/search`.
   by the backend's Sentry with the `X-Request-ID` the UI displays.
 - **Later:** a same-origin tunnel (`/api/v1/telemetry` forwarding to Sentry from the server)
   would add browser errors without loosening the CSP.
+
+## F-047 — Docker: `.dockerignore` and a compose file for the production image
+
+- **Smaller builds:** the image installs its own dependencies (`npm ci`). `.dockerignore`
+  keeps `node_modules`, `dist`, coverage, test output and `.git` out of the build context.
+  Builds are smaller and faster, and host-built native modules can't leak in.
+- **Local compose file:** `docker-compose.yml` runs the production nginx image on port 8080
+  against a backend on the host. The single-server deployment lives in the backend repository
+  (`docker-compose.prod.yml`, backend D-076), which builds this Dockerfile from a sibling
+  checkout.

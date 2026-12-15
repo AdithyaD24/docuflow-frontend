@@ -1,0 +1,25 @@
+# Production image of the SPA (nginx), for trying the real build locally.
+#
+#   docker compose up --build          -> http://localhost:8080
+#
+# nginx serves the app and proxies /api and /ws to the backend, so start the backend first:
+# `make dev` in docuflow-backend (API on :8000, realtime on :8001) with
+# CORS_ALLOW_ORIGINS=http://localhost:5173,http://localhost:8080 and FRONTEND_URL=http://localhost:8080
+# in its .env (browser uploads go straight to S3, which only accepts listed origins; re-run
+# `docker compose run --rm migrate` there to update the bucket's CORS). For a full single-server
+# deployment (backend + this image + HTTPS) use docuflow-backend's docker-compose.prod.yml.
+services:
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/frontend.Dockerfile
+    image: docuflow-frontend:local
+    ports: ["8080:8080"]
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-http://host.docker.internal:8000}
+      REALTIME_UPSTREAM: ${REALTIME_UPSTREAM:-http://host.docker.internal:8001}
+      # Where the browser loads PDFs and uploads to (presigned URLs), for the CSP.
+      S3_ORIGIN: ${S3_ORIGIN:-http://localhost:9000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
