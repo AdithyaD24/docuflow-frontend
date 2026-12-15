@@ -39,28 +39,46 @@ export function useForm(documentId: string, enabled = true) {
 }
 
 /** Saves values (merged by name). Optimistic: the cache shows the new values at once. */
+interface SaveRequest {
+  values: Record<string, FieldValue>;
+  before: FormData | undefined;
+}
+
+/**
+ * Saves field values optimistically. The cache is updated synchronously, before the mutation
+ * starts: controlled inputs (checkboxes) re-render with React's own event handling, and an
+ * update applied a tick later (after `await cancelQueries`) would first snap them back.
+ */
 export function useSaveForm(documentId: string) {
   const qc = useQueryClient();
   const key = fillSignKeys.form(documentId);
-  return useMutation({
-    mutationFn: (values: Record<string, FieldValue>) =>
+  const mutationKey = ["form-save", documentId];
+  const mutation = useMutation({
+    mutationKey,
+    mutationFn: ({ values }: SaveRequest) =>
       unwrap(
         api.PUT("/api/v1/documents/{document_id}/form", {
           params: { path: { document_id: documentId } },
           body: { values },
         }),
       ),
-    onMutate: async (values) => {
-      await qc.cancelQueries({ queryKey: key });
-      const before = qc.getQueryData<FormData>(key);
-      if (before) qc.setQueryData<FormData>(key, mergeValues(before, values));
-      return { before };
+    onError: (_e, { before }) => {
+      if (before) qc.setQueryData(key, before);
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.before) qc.setQueryData(key, ctx.before);
+    // Saves overlap (text on Enter, then a checkbox): an earlier response must not overwrite a
+    // later optimistic edit, so only the last save in flight takes the server's snapshot.
+    onSuccess: (data) => {
+      if (qc.isMutating({ mutationKey }) <= 1) qc.setQueryData(key, data);
     },
-    onSuccess: (data) => qc.setQueryData(key, data),
   });
+  const save = (values: Record<string, FieldValue>, options?: { onError?: (e: Error) => void }) => {
+    const before = qc.getQueryData<FormData>(key);
+    // No revert: a refetch in flight must not restore the pre-edit snapshot over this change.
+    void qc.cancelQueries({ queryKey: key }, { revert: false });
+    if (before) qc.setQueryData<FormData>(key, mergeValues(before, values));
+    mutation.mutate({ values, before }, options);
+  };
+  return { save, isPending: mutation.isPending };
 }
 
 export function mergeValues(form: FormData, values: Record<string, FieldValue>): FormData {

@@ -14,7 +14,14 @@ import { cn } from "@/lib/utils";
 import { useAnnotationEditor } from "../annotations/store";
 import { useAuth } from "../auth/store";
 import { useViewer } from "../viewer/store";
-import { useForm, useSaveForm, valueOf, type FieldValue, type FormField } from "./api";
+import {
+  useForm,
+  useSaveForm,
+  valueOf,
+  type FieldValue,
+  type FormData,
+  type FormField,
+} from "./api";
 import { fieldLabel, fieldRect } from "./fields";
 import { useFillSign } from "./store";
 
@@ -83,12 +90,22 @@ function FormLayerImpl({
   const form = useForm(documentId, signedIn);
   const save = useSaveForm(documentId);
   const canFill = useAnnotationEditor((s) => s.can.sign);
+  // What the user just picked, shown until the query cache hands back a new snapshot. Query
+  // notifications are batched a tick later, and in between React would restore a controlled
+  // checkbox or radio to its old state; React state set in the event applies at once.
+  const [local, setLocal] = useState<{
+    base: FormData | undefined;
+    values: Record<string, FieldValue>;
+  }>({ base: undefined, values: {} });
   const fields = form.data?.fields.filter((f) => f.page_index === pageIndex) ?? [];
   if (!form.data || !fields.length) return null;
   const data = form.data;
+  const pending = local.base === data ? local.values : {};
 
-  const put = (name: string, value: FieldValue) =>
-    save.mutate({ [name]: value }, { onError: (e) => toast.error(errorMessage(e)) });
+  const put = (name: string, value: FieldValue) => {
+    setLocal({ base: data, values: { ...pending, [name]: value } });
+    save.save({ [name]: value }, { onError: (e) => toast.error(errorMessage(e)) });
+  };
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[3]" data-form-layer>
@@ -103,7 +120,7 @@ function FormLayerImpl({
           fontSize: Math.max(8, Math.min(16, height * 0.65)),
           pointerEvents: "auto",
         };
-        const value = valueOf(data, field);
+        const value = field.name in pending ? (pending[field.name] ?? null) : valueOf(data, field);
         const disabled = !canFill || field.read_only;
         const key = `${field.name}:${String(i)}`;
         switch (field.type) {

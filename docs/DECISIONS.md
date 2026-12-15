@@ -345,3 +345,15 @@ hits from `/search`.
 - **Opening a hit:** a hit links to `/d/:id?page=N&find=word`. The viewer jumps to that page,
   opens Find with the word, and highlights it. The parameters are then removed from the URL.
 - **Scans:** after OCR, scanned documents are found the same way.
+
+## F-040 — Form inputs show the user's choice immediately (Phase 8 fix)
+
+- **Problem:** TanStack Query tells its observers about cache changes in a batch one tick
+  later. In that gap React put a controlled checkbox or radio back to its old state, so a
+  click could look like it did nothing. CI caught this as a flaky e2e test.
+- **Fix:** `FormLayer` keeps a small local layer of values the user just chose, set inside
+  the event handler. It is dropped as soon as the cache hands back a new snapshot.
+- **Overlapping saves:** saves can overlap, for example Enter on a text field and then a
+  checkbox click. Only the last save still in flight writes the server's snapshot into the
+  cache, so an older response can't undo a newer change. Optimistic writes happen
+  synchronously and never revert a fetch that is in flight.
