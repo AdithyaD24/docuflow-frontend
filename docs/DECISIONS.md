@@ -255,3 +255,56 @@ _Version history_ and _Compress_. "Edited … ago" also opens the history panel.
 jobs and then save the file through the job's short-lived download URL. The history panel lists
 versions newest first, with download per version and restore for editors (restore creates a new
 version server side).
+
+### F-032 Share links keep the token out of URLs the server sees
+
+The link is `/s#<token>`. A fragment never reaches a server or its access logs, and the page
+sends the token only in the bodies of `POST /share/info` and `/share/open` (backend D-059). A
+guest's short-lived share token lives in component state, not storage and not the URL, so a
+reload asks for the link again. The project rule is that tokens never go in URLs. The link
+itself is the exception, because a link has to be something people can send. The opaque token
+can't be guessed, can be revoked, and can carry a password.
+
+### F-033 Signed in vs guest on a share link
+
+`/s` sits outside the auth guards and first tries the silent refresh.
+
+- Signed in: opening the link grants its role server side, and the page sends the person to
+  the normal viewer at `/d/:id`.
+- Not signed in: a read-only `GuestViewer` reuses `DocumentCanvas`, with an editor bound to no
+  ops and viewer permissions, and calls only `/share/session/*` with `X-Share-Token`.
+- Links without a password open at once. Links with one ask first. Wrong passwords and 429s are
+  explained.
+- "Sign in" returns to the same `/s#…` link, so the person keeps access as a member.
+
+### F-034 Redaction UI: marks are annotations, applying is a job
+
+In the Security group, "Mark text" works like highlighting, and "Mark area" draws a box. Both
+create `redaction` annotations, editors and owners only, which the backend also enforces. Marks
+can be erased or undone like any annotation until **Apply redactions**, which runs the `redact`
+job.
+
+- The dialog spells out that removal is permanent.
+- Owners get "Delete earlier versions too", on by default. Without it, the unredacted text stays
+  in history.
+- Editors can't purge history, because purging needs delete rights.
+
+### F-035 Password-protected download
+
+"Protect with password" asks for the password twice, 6–128 characters, and sends it once in the
+export request. The backend keeps it only until the job runs (D-058), and the browser never
+stores it. The result downloads like any export.
+
+### F-036 Share dialog and activity
+
+- **Who can share:** only owners can open the Share dialog. Others see a disabled button with
+  the reason.
+- **Invitations:** an invite to an unknown email shows as "Invitation pending" until that person
+  verifies the address.
+- **New links:** a link's URL is shown once, right after it's created, because the server keeps
+  only a hash.
+- **Link roles:** links grant viewer or commenter, never editor.
+- **Revoking:** revoking a link also removes the people who joined through it, and the toast
+  says so.
+- **Activity panel:** editors and owners get the activity panel in the share menu. It turns
+  audit actions into sentences and loads older entries on demand.

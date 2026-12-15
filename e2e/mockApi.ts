@@ -14,6 +14,48 @@ export const user = {
   created_at: "2026-01-01T00:00:00Z",
 };
 
+/** The document detail the API returns for the fixture (also served to share-link guests). */
+export function documentBody(
+  pageCount: number,
+  sizeBytes: number,
+  role: "viewer" | "commenter" | "editor" | "owner",
+) {
+  const pdf = { length: sizeBytes };
+  return {
+    id: DOC_ID,
+    workspace_id: user.id,
+    folder_id: null,
+    owner_id: user.id,
+    name: "Annual report.pdf",
+    status: "ready",
+    page_count: pageCount,
+    size_bytes: pdf.length,
+    is_scanned: false,
+    current_version_id: user.id,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-02T00:00:00Z",
+    deleted_at: null,
+    my_permission: role,
+    current_version: {
+      id: user.id,
+      version_number: 1,
+      size_bytes: pdf.length,
+      page_count: pageCount,
+      sha256: null,
+      change_summary: null,
+      created_by: user.id,
+      created_at: "2026-01-01T00:00:00Z",
+    },
+    pages: Array.from({ length: pageCount }, (_, i) => ({
+      page_index: i,
+      width_pt: 612,
+      height_pt: 792,
+      rotation: (i + 1) % 97 === 0 ? 90 : 0,
+      thumbnail_url: null,
+    })),
+  };
+}
+
 /** Network model for the fake object store: per-request latency, shared bandwidth, and the
  * browser's 6-connections-per-host limit. Keeps "first page before whole file" meaningful. */
 const LATENCY_MS = 40;
@@ -84,39 +126,7 @@ export async function mockBackend(
   await hub.attach(page, { id: signedIn.id, name: signedIn.name });
   await mockInbox(page);
   await page.route(`**/api/v1/documents/${DOC_ID}`, (r) =>
-    json(r, {
-      id: DOC_ID,
-      workspace_id: user.id,
-      folder_id: null,
-      owner_id: user.id,
-      name: "Annual report.pdf",
-      status: "ready",
-      page_count: pageCount,
-      size_bytes: pdf.length,
-      is_scanned: false,
-      current_version_id: user.id,
-      created_at: "2026-01-01T00:00:00Z",
-      updated_at: "2026-01-02T00:00:00Z",
-      deleted_at: null,
-      my_permission: role,
-      current_version: {
-        id: user.id,
-        version_number: 1,
-        size_bytes: pdf.length,
-        page_count: pageCount,
-        sha256: null,
-        change_summary: null,
-        created_by: user.id,
-        created_at: "2026-01-01T00:00:00Z",
-      },
-      pages: Array.from({ length: pageCount }, (_, i) => ({
-        page_index: i,
-        width_pt: 612,
-        height_pt: 792,
-        rotation: (i + 1) % 97 === 0 ? 90 : 0,
-        thumbnail_url: null,
-      })),
-    }),
+    json(r, documentBody(pageCount, pdf.length, role)),
   );
   await page.route(`**/api/v1/documents/${DOC_ID}/view`, (r) => {
     stats.viewUrlRequests += 1;

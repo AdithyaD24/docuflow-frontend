@@ -5,7 +5,7 @@ import { errorMessage } from "@/lib/problem";
 import type { DocumentDetail } from "../documents/types";
 import { saveExport, start, useJobRunner, versionOf } from "./api";
 
-/** Export with annotations (native or flattened) and compress, as jobs with toasts. */
+/** Export (native, flattened or password protected), redact and compress, as jobs with toasts. */
 export function useDocumentActions(doc: DocumentDetail) {
   const run = useJobRunner();
   return {
@@ -17,6 +17,20 @@ export function useDocumentActions(doc: DocumentDetail) {
       });
       if (job) await saveExport(job.id).catch((e: unknown) => toast.error(errorMessage(e)));
     },
+    exportProtected: async (password: string) => {
+      const job = await run(() => start.export(doc.id, false, password), {
+        label: "Encrypting a protected copy",
+        success: "Your protected PDF is downloading",
+        documentId: doc.id,
+      });
+      if (job) await saveExport(job.id).catch((e: unknown) => toast.error(errorMessage(e)));
+    },
+    redact: (purgeHistory: boolean) =>
+      run(() => start.redact(doc.id, purgeHistory), {
+        label: "Applying redactions",
+        success: (j) => `Redacted into version ${versionOf(j)}`,
+        documentId: doc.id,
+      }),
     compress: () =>
       run(() => start.compress(doc.id), {
         label: "Compressing",

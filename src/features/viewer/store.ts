@@ -100,9 +100,8 @@ export const useViewer = create<ViewerState>()((set, get) => ({
   setZoomMode: (zoomMode) => set({ zoomMode }),
   rotateView: (delta) => set({ viewRotation: (get().viewRotation + delta + 360) % 360 }),
   setTool: (tool) => set({ tool }),
-  // Leaving the Annotate group puts drawing tools away.
-  setGroup: (group) =>
-    set({ group, ...(group !== "annotate" && get().tool !== "hand" ? { tool: "select" } : {}) }),
+  // Switching groups puts the previous group's drawing tools away.
+  setGroup: (group) => set({ group, ...(get().tool !== "hand" ? { tool: "select" } : {}) }),
   setCurrentPage: (currentPage) => {
     if (currentPage !== get().currentPage) set({ currentPage });
   },

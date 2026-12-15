@@ -26,6 +26,8 @@ import {
 
 import { AnnotateTools } from "../annotations/AnnotateToolbar";
 import { useAnnotationEditor } from "../annotations/store";
+import type { DocumentDetail } from "../documents/types";
+import { SecurityTools } from "../security/SecurityTools";
 import { readAloud } from "./actions";
 import { IconButton } from "./IconButton";
 import { ZOOM_STEPS } from "./layout";
@@ -35,7 +37,7 @@ function Separator() {
   return <div className="bg-border mx-1 h-6 w-px" aria-hidden />;
 }
 
-function PageNavigator() {
+export function PageNavigator() {
   const current = useViewer((s) => s.currentPage);
   const count = useViewer((s) => s.pageCount);
   const goToPage = useViewer((s) => s.goToPage);
@@ -83,7 +85,7 @@ function PageNavigator() {
   );
 }
 
-function ZoomControl() {
+export function ZoomControl() {
   const zoom = useViewer((s) => s.zoom);
   const mode = useViewer((s) => s.zoomMode);
   const { zoomStep, setZoom, setZoomMode } = useViewer.getState();
@@ -145,12 +147,10 @@ function UndoRedo() {
 /** Context toolbar for the active tool group (spec §12). */
 export function ContextToolbar({
   pdf,
-  documentId,
-  fileName,
+  doc,
 }: {
   pdf: PDFDocumentProxy | null;
-  documentId: string;
-  fileName: string;
+  doc: DocumentDetail;
 }) {
   const tool = useViewer((s) => s.tool);
   const group = useViewer((s) => s.group);
@@ -159,14 +159,22 @@ export function ContextToolbar({
   return (
     <div
       role="toolbar"
-      aria-label={group === "annotate" ? "Annotation tools" : "Viewer tools"}
+      aria-label={
+        group === "annotate"
+          ? "Annotation tools"
+          : group === "security"
+            ? "Security tools"
+            : "Viewer tools"
+      }
       className="border-border bg-background flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b px-2"
     >
       <IconButton label="Page thumbnails" active={thumbnailsOpen} onClick={toggleThumbnails}>
         <PanelLeft />
       </IconButton>
       {group === "annotate" ? (
-        <AnnotateTools documentId={documentId} fileName={fileName} />
+        <AnnotateTools documentId={doc.id} fileName={doc.name} />
+      ) : group === "security" ? (
+        <SecurityTools doc={doc} />
       ) : (
         <>
           <IconButton

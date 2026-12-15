@@ -78,10 +78,16 @@ export const start = {
         header: header(key),
       },
     }),
-  export: (documentId: string, flatten: boolean, key = newKey()) =>
+  /** A password encrypts the copy (AES-256); it is held server side only until the job runs. */
+  export: (documentId: string, flatten: boolean, password?: string, key = newKey()) =>
     api.POST("/api/v1/documents/{document_id}/export", {
       params: { path: path(documentId), header: header(key) },
-      body: { flatten },
+      body: password ? { flatten, password } : { flatten },
+    }),
+  redact: (documentId: string, purgeHistory: boolean, key = newKey()) =>
+    api.POST("/api/v1/documents/{document_id}/redact", {
+      params: { path: path(documentId), header: header(key) },
+      body: { purge_history: purgeHistory },
     }),
 };
 

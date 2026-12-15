@@ -1,7 +1,6 @@
-import type { PDFDocumentProxy } from "pdfjs-dist";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileWarning, RefreshCw, ShieldAlert, ShieldOff, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -20,11 +19,12 @@ import { PROCESSING_STATUSES, type DocumentDetail } from "../documents/types";
 import { OrganizeView } from "../pageops/OrganizeView";
 import { usePageOpsUi } from "../pageops/store";
 import { VersionsPanel } from "../pageops/VersionsPanel";
+import { ActivityPanel } from "../sharing/ActivityPanel";
+import { useActivityUi } from "../sharing/store";
 import { ContextToolbar } from "./ContextToolbar";
 import { DocumentCanvas } from "./DocumentCanvas";
 import type { PageBox } from "./layout";
 import { markOpened } from "./metrics";
-import { openDocument } from "./pdfDocument";
 import { LeftRail, RightRail } from "./Rails";
 import { SearchPanel } from "./SearchPanel";
 import { useViewerShortcuts } from "./shortcuts";
@@ -32,54 +32,15 @@ import { useViewer } from "./store";
 import { Thumbnails } from "./Thumbnails";
 import { TopBar } from "./TopBar";
 import { useDocumentSearch } from "./useDocumentSearch";
+import { usePdf } from "./usePdf";
 
-type Loaded = { key: string; pdf: PDFDocumentProxy | null; error: unknown };
-
-/** Opens the current version with PDF.js; results are keyed so a new version starts clean. */
-function usePdf(doc: DocumentDetail | undefined) {
-  const [attempt, setAttempt] = useState(0);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const id = doc?.id;
-  const ready = doc?.status === "ready";
-  const version = doc?.current_version?.version_number;
-  const key = `${id ?? ""}:${String(version)}:${attempt}`;
-
-  useEffect(() => {
-    if (!id || !ready) return;
-    const controller = new AbortController();
-    let destroy: (() => void) | null = null;
-    // A function, not a property read: TS would otherwise keep a stale narrowing across await.
-    const aborted = () => controller.signal.aborted;
-    const provider = (signal?: AbortSignal) =>
-      unwrap(
-        api.GET("/api/v1/documents/{document_id}/view", {
-          params: { path: { document_id: id } },
-          ...(signal ? { signal } : {}),
-        }),
-      );
-    openDocument(provider, controller.signal)
-      .then(async (opened) => {
-        destroy = () => void opened.task.destroy();
-        if (aborted()) return destroy();
-        const pdf = await Promise.race([opened.task.promise, opened.failed]);
-        if (!aborted()) setLoaded({ key, pdf, error: null });
-      })
-      .catch((error: unknown) => {
-        if (!aborted()) setLoaded({ key, pdf: null, error });
-      });
-    return () => {
-      controller.abort();
-      destroy?.();
-    };
-  }, [id, ready, key]);
-
-  const current = loaded?.key === key ? loaded : null;
-  return {
-    pdf: current?.pdf ?? null,
-    error: current?.error ?? null,
-    retry: () => setAttempt((n) => n + 1),
-  };
-}
+const viewSource = (id: string, signal?: AbortSignal) =>
+  unwrap(
+    api.GET("/api/v1/documents/{document_id}/view", {
+      params: { path: { document_id: id } },
+      ...(signal ? { signal } : {}),
+    }),
+  );
 
 const NO_ANNOTATIONS: Annotation[] = [];
 
@@ -173,12 +134,13 @@ export function ViewerPage() {
   const doc = useDocument(documentId);
   const room = useDocumentRoom(doc.data?.id, doc.data !== undefined);
   useThreadLink(doc.data?.status === "ready");
-  const { pdf, error, retry } = usePdf(doc.data);
+  const { pdf, error, retry } = usePdf(doc.data, viewSource);
   const thumbnailsOpen = useViewer((s) => s.thumbnailsOpen);
   const searchOpen = useViewer((s) => s.searchOpen);
   const commentsOpen = useAnnotationEditor((s) => s.commentsOpen);
   const group = useViewer((s) => s.group);
   const versionsOpen = usePageOpsUi((s) => s.versionsOpen);
+  const activityOpen = useActivityUi((s) => s.open);
   const reset = useViewer((s) => s.reset);
   const annotations = useAnnotationSession(doc.data);
   useViewerShortcuts();
@@ -273,7 +235,7 @@ export function ViewerPage() {
     <div className="flex h-full flex-col">
       <TopBar doc={d} />
       <RoomBanner room={room} />
-      <ContextToolbar pdf={pdf} documentId={d.id} fileName={d.name} />
+      <ContextToolbar pdf={pdf} doc={d} />
       <div className="flex min-h-0 flex-1">
         <LeftRail />
         {thumbnailsOpen && d.status === "ready" ? <Thumbnails doc={d} /> : null}
@@ -284,6 +246,9 @@ export function ViewerPage() {
         {searchOpen && pdf ? <SearchPanel /> : null}
         {commentsOpen && d.status === "ready" ? <CommentsPanel documentId={d.id} /> : null}
         {versionsOpen && d.status === "ready" ? <VersionsPanel doc={d} /> : null}
+        {activityOpen && (d.my_permission === "editor" || d.my_permission === "owner") ? (
+          <ActivityPanel documentId={d.id} />
+        ) : null}
         <RightRail documentId={d.id} />
       </div>
     </div>

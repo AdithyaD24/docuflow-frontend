@@ -31,6 +31,8 @@ import { errorMessage } from "@/lib/problem";
 
 import { useRenameDocument } from "../documents/queries";
 import { usePageOpsUi } from "../pageops/store";
+import { ActivityPanelToggle } from "../sharing/ActivityPanel";
+import { ShareDialog } from "../sharing/ShareDialog";
 import { useDocumentActions } from "../pageops/useDocumentActions";
 import { NotificationBell } from "../notifications/NotificationBell";
 import { ConnectionBadge } from "../realtime/ConnectionBadge";
@@ -96,6 +98,8 @@ export function TopBar({ doc }: { doc: DocumentDetail }) {
   const openVersions = usePageOpsUi((s) => s.setVersionsOpen);
   const actions = useDocumentActions(doc);
   const canEdit = doc.my_permission === "editor" || doc.my_permission === "owner";
+  const canShare = doc.my_permission === "owner";
+  const [sharing, setSharing] = useState(false);
   return (
     <header className="border-border bg-background flex h-12 shrink-0 items-center gap-2 border-b px-2">
       <DropdownMenu>
@@ -156,9 +160,16 @@ export function TopBar({ doc }: { doc: DocumentDetail }) {
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="flex">
-          <Tooltip content="Sharing arrives in a later release">
+          <Tooltip
+            content={canShare ? "Invite people or create a link" : "Only the owner can share"}
+          >
             <span>
-              <Button size="sm" className="rounded-r-none" disabled>
+              <Button
+                size="sm"
+                className="rounded-r-none"
+                disabled={!canShare}
+                onClick={() => setSharing(true)}
+              >
                 <Share2 /> Share
               </Button>
             </span>
@@ -174,19 +185,23 @@ export function TopBar({ doc }: { doc: DocumentDetail }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled>
+              <DropdownMenuItem disabled={!canShare} onSelect={() => setSharing(true)}>
                 <Share2 /> Share
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={copyLink}>
                 <Link2 /> Copy link
               </DropdownMenuItem>
               <DropdownMenuSeparator />
-              <DropdownMenuItem disabled>
+              <DropdownMenuItem disabled={!canShare} onSelect={() => setSharing(true)}>
                 <Users /> Manage access
               </DropdownMenuItem>
+              <ActivityPanelToggle disabled={!canEdit} />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+        {sharing ? (
+          <ShareDialog open documentId={doc.id} documentName={doc.name} onOpenChange={setSharing} />
+        ) : null}
       </div>
     </header>
   );

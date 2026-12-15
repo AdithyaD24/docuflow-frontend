@@ -11,6 +11,10 @@ import { PublicOnly, RequireAuth } from "./RequireAuth";
 const ViewerPage = lazy(() =>
   import("@/features/viewer/ViewerPage").then((m) => ({ default: m.ViewerPage })),
 );
+// Share links: the guest viewer pulls in pdfjs, so load it on demand too.
+const SharePage = lazy(() =>
+  import("@/features/sharing/SharePage").then((m) => ({ default: m.SharePage })),
+);
 // Form libraries (zod, react-hook-form) are only needed on the auth pages.
 const auth = () => import("@/features/auth/pages");
 const LoginPage = lazy(() => auth().then((m) => ({ default: m.LoginPage })));
@@ -56,6 +60,7 @@ export const routes = [
   // Token links work whether or not someone is signed in.
   { path: "/reset-password", element: page(<ResetPasswordPage />) },
   { path: "/verify-email", element: page(<VerifyEmailPage />) },
+  { path: "/s", element: page(<SharePage />) },
   {
     element: <RequireAuth />,
     children: [

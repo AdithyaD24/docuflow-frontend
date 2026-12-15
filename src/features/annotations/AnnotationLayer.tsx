@@ -77,6 +77,8 @@ function AnnotationLayerImpl({ pageIndex, vp, annotations, tool }: Props) {
   const create = (type: AnnotationType, geometry: Geometry, content: string | null = null) => {
     const { ops, styles, push, attempt } = ed();
     if (!ops) return null;
+    // Marking for redaction is an editor's call (the API enforces it too).
+    if (type === "redaction" && !ed().can.redact) return null;
     const id = newId();
     const style: AnnotationStyle = type in styles ? styles[type as keyof typeof styles] : {};
     push({ kind: "create", id });
@@ -180,6 +182,9 @@ function AnnotationLayerImpl({ pageIndex, vp, annotations, tool }: Props) {
         if (id) ed().edit(id);
         return;
       }
+      case "redact-area":
+        if (far) create("redaction", { rects: [dragToPdfRect(g.start, g.end, vp)] });
+        return;
       case "rectangle":
       case "ellipse":
         if (far) create(tool, { rect: dragToPdfRect(g.start, g.end, vp) });

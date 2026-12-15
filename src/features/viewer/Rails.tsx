@@ -35,13 +35,7 @@ const GROUPS: { id: ToolGroup; label: string; icon: ReactNode; ready: boolean; p
     },
     { id: "annotate", label: "Annotate", icon: <Highlighter />, ready: true },
     { id: "edit-text", label: "Edit Text", icon: <Type />, ready: false, phase: "Text editing" },
-    {
-      id: "security",
-      label: "Security",
-      icon: <ShieldCheck />,
-      ready: false,
-      phase: "Password & redaction",
-    },
+    { id: "security", label: "Security", icon: <ShieldCheck />, ready: true },
     { id: "organize", label: "Organize", icon: <LayoutGrid />, ready: true },
     { id: "explore", label: "Explore", icon: <Sparkles />, ready: false, phase: "AI assistant" },
   ];

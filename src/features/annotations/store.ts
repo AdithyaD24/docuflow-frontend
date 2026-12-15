@@ -32,6 +32,8 @@ const DEFAULT_STYLES: Record<DrawingTool, AnnotationStyle> = {
   line: { color: "#212529", stroke_width: 2 },
   arrow: { color: "#212529", stroke_width: 2 },
   eraser: {},
+  redaction: { color: "#000000" },
+  "redact-area": { color: "#000000" },
 };
 
 /** Where a new comment thread will attach. */

@@ -47,7 +47,9 @@ export type DrawingTool =
   | "ellipse"
   | "line"
   | "arrow"
-  | "eraser";
+  | "eraser"
+  | "redaction"
+  | "redact-area";
 
 export function isMarkupTool(tool: string): tool is MarkupType {
   return (TEXT_MARKUP as readonly string[]).includes(tool);
