@@ -7,7 +7,9 @@ import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEve
 import { pdfToViewportRect, type Point, type Rect, type ViewportGeometry } from "@/lib/pdfCoords";
 import { cn } from "@/lib/utils";
 
-import type { Tool } from "../viewer/store";
+import { useFillSign } from "../fillsign/store";
+import { signatureSize } from "../fillsign/signature";
+import { useViewer, type Tool } from "../viewer/store";
 import { AnnotationShape } from "./AnnotationShape";
 import {
   asBox,
@@ -79,6 +81,7 @@ function AnnotationLayerImpl({ pageIndex, vp, annotations, tool }: Props) {
     if (!ops) return null;
     // Marking for redaction is an editor's call (the API enforces it too).
     if (type === "redaction" && !ed().can.redact) return null;
+    if (type === "signature" && !ed().can.sign) return null;
     const id = newId();
     const style: AnnotationStyle = type in styles ? styles[type as keyof typeof styles] : {};
     push({ kind: "create", id });
@@ -180,6 +183,19 @@ function AnnotationLayerImpl({ pageIndex, vp, annotations, tool }: Props) {
         const rect = far ? dragToPdfRect(g.start, g.end, vp) : boxAt(g.start, 180, 28, vp);
         const id = create("freetext", { rect }, "");
         if (id) ed().edit(id);
+        return;
+      }
+      case "signature": {
+        const pending = useFillSign.getState().pending;
+        if (!pending) return;
+        const [w, h] = signatureSize(pending.aspectRatio);
+        const rect = far ? dragToPdfRect(g.start, g.end, vp) : boxAt(g.start, w, h, vp);
+        const geometry = pending.strokes
+          ? { rect, strokes: pending.strokes.map((s) => s.map(([u, v]): Point => [u, v])) }
+          : { rect };
+        if (create("signature", geometry, pending.text)) {
+          useViewer.getState().setTool("select");
+        }
         return;
       }
       case "redact-area":

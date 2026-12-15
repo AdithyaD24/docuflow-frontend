@@ -20,6 +20,9 @@ import { OrganizeView } from "../pageops/OrganizeView";
 import { usePageOpsUi } from "../pageops/store";
 import { VersionsPanel } from "../pageops/VersionsPanel";
 import { ActivityPanel } from "../sharing/ActivityPanel";
+import { fillSignKeys } from "../fillsign/api";
+import { SignatureDialog } from "../fillsign/SignatureDialog";
+import { useRealtimeEvent } from "../realtime/hooks";
 import { useActivityUi } from "../sharing/store";
 import { ContextToolbar } from "./ContextToolbar";
 import { DocumentCanvas } from "./DocumentCanvas";
@@ -129,12 +132,48 @@ function useThreadLink(ready: boolean) {
   }, [thread, ready, setParams]);
 }
 
+/** Someone saved form values: refetch (our own saves are already in the cache). */
+function useFormEvents(documentId: string) {
+  const qc = useQueryClient();
+  const me = useAuth((s) => s.user?.id);
+  useRealtimeEvent(["form.updated"], (msg) => {
+    if (msg.data.document_id !== documentId || msg.data.by === me) return;
+    void qc.invalidateQueries({ queryKey: fillSignKeys.form(documentId) });
+  });
+}
+
+/** `?page=3&find=word` (links from global search): jump there and highlight the word. */
+function usePageLink(ready: boolean) {
+  const [params, setParams] = useSearchParams();
+  const page = Number.parseInt(params.get("page") ?? "", 10);
+  const find = params.get("find");
+  useEffect(() => {
+    if (!ready || (!Number.isFinite(page) && !find)) return;
+    const viewer = useViewer.getState();
+    if (find) {
+      viewer.setSearchOpen(true);
+      viewer.patchSearch({ query: find });
+    }
+    if (Number.isFinite(page)) viewer.goToPage(page - 1);
+    setParams(
+      (p) => {
+        p.delete("page");
+        p.delete("find");
+        return p;
+      },
+      { replace: true },
+    );
+  }, [ready, page, find, setParams]);
+}
+
 export function ViewerPage() {
   const { documentId = "" } = useParams();
   const doc = useDocument(documentId);
+  useFormEvents(documentId);
   const room = useDocumentRoom(doc.data?.id, doc.data !== undefined);
   useThreadLink(doc.data?.status === "ready");
   const { pdf, error, retry } = usePdf(doc.data, viewSource);
+  usePageLink(pdf !== null);
   const thumbnailsOpen = useViewer((s) => s.thumbnailsOpen);
   const searchOpen = useViewer((s) => s.searchOpen);
   const commentsOpen = useAnnotationEditor((s) => s.commentsOpen);
@@ -251,6 +290,7 @@ export function ViewerPage() {
         ) : null}
         <RightRail documentId={d.id} />
       </div>
+      <SignatureDialog />
     </div>
   );
 }

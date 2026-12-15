@@ -26,13 +26,7 @@ import { useViewer, type ToolGroup } from "./store";
 const GROUPS: { id: ToolGroup; label: string; icon: ReactNode; ready: boolean; phase?: string }[] =
   [
     { id: "popular", label: "Popular", icon: <Star />, ready: true },
-    {
-      id: "fill-sign",
-      label: "Fill & Sign",
-      icon: <PenLine />,
-      ready: false,
-      phase: "Fill & sign",
-    },
+    { id: "fill-sign", label: "Fill & Sign", icon: <PenLine />, ready: true },
     { id: "annotate", label: "Annotate", icon: <Highlighter />, ready: true },
     { id: "edit-text", label: "Edit Text", icon: <Type />, ready: false, phase: "Text editing" },
     { id: "security", label: "Security", icon: <ShieldCheck />, ready: true },

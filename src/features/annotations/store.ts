@@ -34,6 +34,7 @@ const DEFAULT_STYLES: Record<DrawingTool, AnnotationStyle> = {
   eraser: {},
   redaction: { color: "#000000" },
   "redact-area": { color: "#000000" },
+  signature: { color: "#1c3a8a" },
 };
 
 /** Where a new comment thread will attach. */
@@ -45,13 +46,27 @@ export interface Permissions {
   /** Change or delete other people's annotations (editor and owner). */
   editOthers: boolean;
   redact: boolean;
+  /** Fill forms and place signatures (editor and owner; `document.sign`). */
+  sign: boolean;
 }
 
-const NONE: Permissions = { annotate: false, comment: false, editOthers: false, redact: false };
+const NONE: Permissions = {
+  annotate: false,
+  comment: false,
+  editOthers: false,
+  redact: false,
+  sign: false,
+};
 
 export function permissionsFor(role: "viewer" | "commenter" | "editor" | "owner"): Permissions {
   const level = { viewer: 1, commenter: 2, editor: 3, owner: 4 }[role];
-  return { annotate: level >= 2, comment: level >= 2, editOthers: level >= 3, redact: level >= 3 };
+  return {
+    annotate: level >= 2,
+    comment: level >= 2,
+    editOthers: level >= 3,
+    redact: level >= 3,
+    sign: level >= 3,
+  };
 }
 
 interface AnnotationState {

@@ -519,6 +519,76 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/v1/documents/{document_id}/form": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Form fields of the current version, with saved values */
+    get: operations["get_form_api_v1_documents__document_id__form_get"];
+    /** Save form values (merged by field name; null clears) */
+    put: operations["fill_form_api_v1_documents__document_id__form_put"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/signatures": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** My saved signatures */
+    get: operations["list_signatures_api_v1_signatures_get"];
+    put?: never;
+    /** Save a drawn or typed signature */
+    post: operations["create_signature_api_v1_signatures_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/signatures/{signature_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /** Delete a saved signature (placed copies stay on their documents) */
+    delete: operations["delete_signature_api_v1_signatures__signature_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Search document names and text (OCR included), with page snippets */
+    get: operations["search_api_v1_search_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/v1/documents/merge": {
     parameters: {
       query?: never;
@@ -666,6 +736,23 @@ export interface paths {
     put?: never;
     /** Compress (new version) */
     post: operations["compress_api_v1_documents__document_id__compress_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/documents/{document_id}/ocr": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Make a scanned document searchable (OCR, new version) */
+    post: operations["ocr_api_v1_documents__document_id__ocr_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1484,6 +1571,54 @@ export interface components {
       /** Pages */
       pages: components["schemas"]["PageOut"][];
     };
+    /** DocumentHit */
+    DocumentHit: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Workspace Id
+       * Format: uuid
+       */
+      workspace_id: string;
+      /** Folder Id */
+      folder_id: string | null;
+      /**
+       * Owner Id
+       * Format: uuid
+       */
+      owner_id: string;
+      /** Name */
+      name: string;
+      status: components["schemas"]["DocumentStatus"];
+      /** Page Count */
+      page_count: number | null;
+      /** Size Bytes */
+      size_bytes: number | null;
+      /** Is Scanned */
+      is_scanned: boolean;
+      /** Current Version Id */
+      current_version_id: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /** Deleted At */
+      deleted_at: string | null;
+      /**
+       * Score
+       * @description Name similarity, 0..1
+       */
+      score: number;
+    };
     /** DocumentOut */
     DocumentOut: {
       /**
@@ -1652,6 +1787,70 @@ export interface components {
        * Format: email
        */
       email: string;
+    };
+    /** FormFieldOut */
+    FormFieldOut: {
+      /** Name */
+      name: string;
+      /**
+       * Type
+       * @enum {string}
+       */
+      type: "text" | "checkbox" | "radio" | "choice" | "signature";
+      /** Page Index */
+      page_index: number;
+      /**
+       * Rect
+       * @description PDF user space, like annotation geometry
+       */
+      rect: [number, number, number, number];
+      /** Options */
+      options: string[];
+      /**
+       * Export Value
+       * @description Checkbox / radio value when selected
+       */
+      export_value?: string | null;
+      /**
+       * Default Value
+       * @description Value stored in the file itself
+       */
+      default_value?: string | boolean | null;
+      /** Read Only */
+      read_only: boolean;
+      /** Required */
+      required: boolean;
+      /** Multiline */
+      multiline: boolean;
+      /** Max Length */
+      max_length: number | null;
+    };
+    /** FormFill */
+    FormFill: {
+      /**
+       * Values
+       * @description Field name → value (text/choice: string, checkbox: bool, radio: the chosen `export_value`, null clears)
+       */
+      values: {
+        [key: string]: string | boolean | null;
+      };
+    };
+    /** FormOut */
+    FormOut: {
+      /**
+       * Document Id
+       * Format: uuid
+       */
+      document_id: string;
+      /** Fields */
+      fields: components["schemas"]["FormFieldOut"][];
+      /**
+       * Values
+       * @description Saved values by field name; written into the PDF on export
+       */
+      values: {
+        [key: string]: string | boolean | null;
+      };
     };
     /** HTTPValidationError */
     HTTPValidationError: {
@@ -1954,6 +2153,15 @@ export interface components {
       /** Unread Count */
       unread_count: number;
     };
+    /** OcrRequest */
+    OcrRequest: {
+      /**
+       * Language
+       * @description Tesseract language codes joined with `+`, e.g. `eng` or `eng+deu`
+       * @default eng
+       */
+      language: string;
+    };
     /** OrganizeEntry */
     OrganizeEntry: {
       /**
@@ -1975,6 +2183,31 @@ export interface components {
     OrganizePages: {
       /** Pages */
       pages: components["schemas"]["OrganizeEntry"][];
+    };
+    /** PageHitOut */
+    PageHitOut: {
+      /**
+       * Document Id
+       * Format: uuid
+       */
+      document_id: string;
+      /** Document Name */
+      document_name: string;
+      /**
+       * Page Number
+       * @description 1-based
+       */
+      page_number: number;
+      /**
+       * Snippet
+       * @description Plain text around the matches
+       */
+      snippet: string;
+      /**
+       * Highlights
+       * @description [start, end) character offsets of matches in `snippet`
+       */
+      highlights: [number, number][];
     };
     /** PageOut */
     PageOut: {
@@ -2162,6 +2395,15 @@ export interface components {
        */
       degrees: number;
     };
+    /** SearchOut */
+    SearchOut: {
+      /** Query */
+      query: string;
+      /** Documents */
+      documents: components["schemas"]["DocumentHit"][];
+      /** Pages */
+      pages: components["schemas"]["PageHitOut"][];
+    };
     /** ShareLinkCreate */
     ShareLinkCreate: {
       /**
@@ -2222,6 +2464,54 @@ export interface components {
       expires_at: string | null;
       /** Revoked At */
       revoked_at: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /** SignatureCreate */
+    SignatureCreate: {
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "drawn" | "typed";
+      /**
+       * Strokes
+       * @description Drawn: strokes in 0..1 of the signature box (v from the top)
+       */
+      strokes?: [number, number][][] | null;
+      /**
+       * Text
+       * @description Typed: the name as written
+       */
+      text?: string | null;
+      /**
+       * Aspect Ratio
+       * @description Width / height of the box
+       * @default 3
+       */
+      aspect_ratio: number;
+    };
+    /** SignatureOut */
+    SignatureOut: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "drawn" | "typed" | "image";
+      /** Strokes */
+      strokes: [number, number][][] | null;
+      /** Text */
+      text: string | null;
+      /** Aspect Ratio */
+      aspect_ratio: number;
       /**
        * Created At
        * Format: date-time
@@ -5131,6 +5421,466 @@ export interface operations {
       };
     };
   };
+  get_form_api_v1_documents__document_id__form_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FormOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  fill_form_api_v1_documents__document_id__form_put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["FormFill"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FormOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  list_signatures_api_v1_signatures_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignatureOut"][];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  create_signature_api_v1_signatures_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SignatureCreate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SignatureOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  delete_signature_api_v1_signatures__signature_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        signature_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  search_api_v1_search_get: {
+    parameters: {
+      query: {
+        q: string;
+        workspace_id?: string | null;
+        limit?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SearchOut"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
   merge_api_v1_documents_merge_post: {
     parameters: {
       query?: never;
@@ -5734,6 +6484,80 @@ export interface operations {
       cookie?: never;
     };
     requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["JobAccepted"];
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+        };
+      };
+    };
+  };
+  ocr_api_v1_documents__document_id__ocr_post: {
+    parameters: {
+      query?: never;
+      header?: {
+        /** @description Retries with the same key return the same job */
+        "idempotency-key"?: string | null;
+      };
+      path: {
+        document_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: {
+      content: {
+        "application/json": components["schemas"]["OcrRequest"] | null;
+      };
+    };
     responses: {
       /** @description Successful Response */
       202: {

@@ -27,6 +27,7 @@ import {
 import { AnnotateTools } from "../annotations/AnnotateToolbar";
 import { useAnnotationEditor } from "../annotations/store";
 import type { DocumentDetail } from "../documents/types";
+import { FillSignTools } from "../fillsign/FillSignTools";
 import { SecurityTools } from "../security/SecurityTools";
 import { readAloud } from "./actions";
 import { IconButton } from "./IconButton";
@@ -164,7 +165,9 @@ export function ContextToolbar({
           ? "Annotation tools"
           : group === "security"
             ? "Security tools"
-            : "Viewer tools"
+            : group === "fill-sign"
+              ? "Fill and sign tools"
+              : "Viewer tools"
       }
       className="border-border bg-background flex h-11 shrink-0 items-center gap-1 overflow-x-auto border-b px-2"
     >
@@ -175,6 +178,8 @@ export function ContextToolbar({
         <AnnotateTools documentId={doc.id} fileName={doc.name} />
       ) : group === "security" ? (
         <SecurityTools doc={doc} />
+      ) : group === "fill-sign" ? (
+        <FillSignTools doc={doc} />
       ) : (
         <>
           <IconButton

@@ -16,6 +16,10 @@ export interface RectsGeometry {
 export interface BoxGeometry {
   rect: Rect;
 }
+/** A placed signature: drawn strokes in 0..1 of the rect (v from the top), or typed text. */
+export interface SignatureGeometry extends BoxGeometry {
+  strokes?: Point[][];
+}
 export interface InkGeometry {
   paths: Point[][];
 }
@@ -23,7 +27,7 @@ export interface LineGeometry {
   start: Point;
   end: Point;
 }
-export type Geometry = RectsGeometry | BoxGeometry | InkGeometry | LineGeometry;
+export type Geometry = RectsGeometry | BoxGeometry | SignatureGeometry | InkGeometry | LineGeometry;
 
 /** An annotation as the viewer uses it (geometry typed, optimistic flag). */
 export interface Annotation extends Omit<AnnotationOut, "geometry" | "style"> {
@@ -49,7 +53,8 @@ export type DrawingTool =
   | "arrow"
   | "eraser"
   | "redaction"
-  | "redact-area";
+  | "redact-area"
+  | "signature";
 
 export function isMarkupTool(tool: string): tool is MarkupType {
   return (TEXT_MARKUP as readonly string[]).includes(tool);

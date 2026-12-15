@@ -84,6 +84,11 @@ export const start = {
       params: { path: path(documentId), header: header(key) },
       body: password ? { flatten, password } : { flatten },
     }),
+  ocr: (documentId: string, language = "eng", key = newKey()) =>
+    api.POST("/api/v1/documents/{document_id}/ocr", {
+      params: { path: path(documentId), header: header(key) },
+      body: { language },
+    }),
   redact: (documentId: string, purgeHistory: boolean, key = newKey()) =>
     api.POST("/api/v1/documents/{document_id}/redact", {
       params: { path: path(documentId), header: header(key) },

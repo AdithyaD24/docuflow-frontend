@@ -4,11 +4,13 @@ import type { ReactNode } from "react";
 import { pdfToViewportRect, type Point, type Rect, type ViewportGeometry } from "@/lib/pdfCoords";
 
 import { colorOf } from "./shapeStyle";
+import { strokesInRect } from "../fillsign/signature";
 import {
   asBox,
   asInk,
   asLine,
   asRects,
+  asSignature,
   pixelsPerPoint,
   svgPath,
   toViewport,
@@ -166,8 +168,50 @@ export function AnnotationShape({ a, vp }: { a: Annotation; vp: ViewportGeometry
         </g>
       );
     }
-    case "stamp":
     case "signature": {
+      const g = asSignature(a.geometry);
+      const r = vpRect(g.rect, vp);
+      if (g.strokes?.length) {
+        const width = Math.max(1, Math.min(3, (g.rect[3] - g.rect[1]) / 30) * ppp);
+        return (
+          <g data-signature="drawn">
+            <rect {...r} fill="transparent" />
+            {strokesInRect(g.strokes, g.rect).map((stroke, i) => (
+              <path
+                key={i}
+                d={svgPath(toViewportPoints(stroke, vp))}
+                fill="none"
+                stroke={color}
+                strokeWidth={width}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            ))}
+          </g>
+        );
+      }
+      return (
+        <g data-signature="typed">
+          <rect {...r} fill="transparent" />
+          <text
+            x={r.x + r.width / 2}
+            y={r.y + r.height / 2}
+            textAnchor="middle"
+            dominantBaseline="central"
+            fill={color}
+            fontFamily="'Segoe Script', 'Brush Script MT', 'Snell Roundhand', cursive"
+            fontStyle="italic"
+            fontSize={Math.max(
+              8,
+              Math.min(r.height * 0.6, r.width / Math.max(4, (a.content ?? "").length * 0.5)),
+            )}
+          >
+            {a.content ?? "Signature"}
+          </text>
+        </g>
+      );
+    }
+    case "stamp": {
       const r = vpRect(asBox(a.geometry).rect, vp);
       return (
         <g>
@@ -181,7 +225,7 @@ export function AnnotationShape({ a, vp }: { a: Annotation; vp: ViewportGeometry
             fontSize={Math.min(r.height * 0.5, 14 * ppp)}
             fontWeight={700}
           >
-            {a.content ?? (a.type === "signature" ? "Signature" : (a.style.icon ?? "Stamp"))}
+            {a.content ?? a.style.icon ?? "Stamp"}
           </text>
         </g>
       );

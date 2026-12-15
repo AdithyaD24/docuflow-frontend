@@ -19,6 +19,19 @@ PDF.js 6 · Vitest + Testing Library · Playwright
 | 5     | Real-time: one WebSocket per tab (one-time tickets, backoff + jitter reconnect, heartbeat watchdog, `?since=` resync), live annotations and comments, presence avatars and live cursors, upload progress over `job.watch`, notification bell + toasts, deep links to threads                                                                                                       | ✅    |
 | 6     | Page operations: organize grid (drag to reorder, rotate, delete → one job), insert, extract, split, merge, compress; version history with restore; download with annotations (native or flattened); job toasts with live progress; idempotency keys                                                                                                                                | ✅    |
 | 7     | Sharing and security: share dialog (invite by email with roles, change/remove, pending invitations, share links with role/password/expiry, copy once, revoke), `/s#token` share page with password prompt and read-only guest viewer, Security tools (mark text or area for redaction, apply permanently with optional history purge, password-protected download), activity panel | ✅    |
+| 8     | Fill & sign: AcroForm inputs placed over the page from PDF points (text, multiline, checkbox, radio, list), saved per field with live updates; signature pad (draw or type, saved for reuse) and one-click placement; Make searchable (OCR) for scans; global search with page snippets that opens the page and highlights the word                                                | ✅    |
+
+**Phase 8 acceptance:** "a scanned PDF becomes searchable" is checked end to end by the
+backend's `tests/integration/test_fill_sign_flow.py`, which runs in CI with Tesseract. It uploads
+a scan, OCR runs automatically, and `/search` then finds the word on page 1. The same file
+checks that form values persist across versions and appear in the exported PDF, filled or
+flattened. `e2e/fillsign.spec.ts` covers the browser side:
+
+- form inputs sit at their PDF positions and save each value;
+- viewers see a read-only form;
+- a typed or drawn signature is saved and placed with a click;
+- Make searchable runs the OCR job;
+- a global search hit opens the right page with the word highlighted.
 
 **Phase 7 acceptance:** `e2e/annotations.spec.ts` checks that a viewer sees no annotation tools,
 and `e2e/sharing.spec.ts` checks that a viewer can't mark redactions or share. The backend's

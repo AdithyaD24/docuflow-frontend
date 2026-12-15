@@ -308,3 +308,40 @@ stores it. The result downloads like any export.
   says so.
 - **Activity panel:** editors and owners get the activity panel in the share menu. It turns
   audit actions into sentences and loads older entries on demand.
+
+### F-037 Form inputs over the page, saved per field
+
+`FormLayer` puts real HTML inputs over the page, so they're accessible and native. Each input
+is positioned from the field's PDF rect with the annotation transform, so it follows zoom and
+rotation.
+
+- **Stacking:** the layer sits above the text layer (z 3) and below the annotation layer
+  (z 4). Drawing tools still capture the pointer.
+- **Saving:** checkboxes, radios and lists save at once. Text saves on blur or Enter. Each
+  save is an optimistic `PUT …/form` for that one field, and a failure rolls the cache back.
+- **Other people's changes:** a `form.updated` event from someone else refetches the form.
+- **Permissions:** viewers and commenters see the values, disabled, which matches the API
+  (`document.sign`).
+- **Guests:** guests on a share link never call the form API.
+
+### F-038 Signatures: draw or type once, place with a click
+
+- **Saving:** the pad records pointer strokes, and `normalizeStrokes` fits them into the unit
+  box with their aspect ratio. Typed names are previewed in a script font. Both are saved
+  through `/signatures` for reuse.
+- **Placing:** choosing a signature arms the `signature` tool. One click places a box about
+  160 pt wide, and dragging sets its size instead. The tool then goes back to Select.
+- **Geometry:** the annotation copies the strokes (backend D-064), and the strokes stay in
+  place when the box is moved.
+- **Images:** there's no image upload yet, for the security reasons in D-064.
+
+### F-039 Global search in the library
+
+The library search box now searches names (the list) and text. "Inside documents" shows page
+hits from `/search`.
+
+- **Snippets:** the API sends plain text plus highlight offsets, and `segments()` renders
+  them as text and `<mark>`, never as HTML.
+- **Opening a hit:** a hit links to `/d/:id?page=N&find=word`. The viewer jumps to that page,
+  opens Find with the word, and highlights it. The parameters are then removed from the URL.
+- **Scans:** after OCR, scanned documents are found the same way.

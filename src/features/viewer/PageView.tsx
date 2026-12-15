@@ -12,6 +12,7 @@ import {
 } from "@/lib/pdfCoords";
 import { cn } from "@/lib/utils";
 
+import { FormLayer } from "../fillsign/FormLayer";
 import { AnnotationLayer } from "../annotations/AnnotationLayer";
 import { RemoteCursors } from "../realtime/RemoteCursors";
 import { reportCursor } from "../realtime/useDocumentRoom";
@@ -228,6 +229,7 @@ function PageViewImpl({
       {geometry ? (
         <RemoteCursors documentId={documentId} pageIndex={slot.index} vp={geometry} />
       ) : null}
+      {geometry ? <FormLayer documentId={documentId} pageIndex={slot.index} vp={geometry} /> : null}
       {geometry ? (
         <AnnotationLayer
           pageIndex={slot.index}

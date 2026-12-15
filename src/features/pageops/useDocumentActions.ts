@@ -31,6 +31,12 @@ export function useDocumentActions(doc: DocumentDetail) {
         success: (j) => `Redacted into version ${versionOf(j)}`,
         documentId: doc.id,
       }),
+    makeSearchable: () =>
+      run(() => start.ocr(doc.id), {
+        label: "Recognizing text",
+        success: (j) => `Searchable now (version ${versionOf(j)})`,
+        documentId: doc.id,
+      }),
     compress: () =>
       run(() => start.compress(doc.id), {
         label: "Compressing",

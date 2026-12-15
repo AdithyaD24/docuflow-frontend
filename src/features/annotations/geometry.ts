@@ -20,6 +20,7 @@ import {
 import type {
   AnnotationType,
   BoxGeometry,
+  SignatureGeometry,
   Geometry,
   InkGeometry,
   LineGeometry,
@@ -50,6 +51,9 @@ export function asRects(g: Geometry): RectsGeometry {
 }
 export function asBox(g: Geometry): BoxGeometry {
   return g as BoxGeometry;
+}
+export function asSignature(g: Geometry): SignatureGeometry {
+  return g as SignatureGeometry;
 }
 export function asInk(g: Geometry): InkGeometry {
   return g as InkGeometry;
@@ -99,7 +103,8 @@ export function translate(type: AnnotationType, g: Geometry, dx: number, dy: num
       return { start: p(start), end: p(end) };
     }
     default:
-      return { rect: r(asBox(g).rect) };
+      // Keep everything but the rect (a signature's strokes are relative to it).
+      return { ...g, rect: r(asBox(g).rect) };
   }
 }
 

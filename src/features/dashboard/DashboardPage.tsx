@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { usePreferences } from "@/app/preferences";
 import { UserMenu } from "@/app/UserMenu";
 import { NotificationBell } from "@/features/notifications/NotificationBell";
+import { TextMatches } from "@/features/search/TextMatches";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, Spinner } from "@/components/ui/feedback";
@@ -172,8 +173,8 @@ export function DashboardPage({ trashed = false }: { trashed?: boolean }) {
           />
           <Input
             type="search"
-            aria-label="Search documents by name"
-            placeholder="Search documents"
+            aria-label="Search documents"
+            placeholder="Search names and text"
             className="pl-8"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -329,6 +330,8 @@ export function DashboardPage({ trashed = false }: { trashed?: boolean }) {
               ))}
             </ul>
           ) : null}
+
+          {!trashed && q ? <TextMatches q={q} workspaceId={workspace?.id ?? null} /> : null}
 
           {workspaces.isError ? (
             <ErrorState
