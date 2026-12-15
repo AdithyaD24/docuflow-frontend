@@ -1,4 +1,4 @@
-name: Deploy
+name: Deploy (AWS)
 
 # The SPA goes to S3 behind CloudFront (built by docuflow-backend's infra/terraform). Staging
 # deploys after CI passes on main; production is a manual promotion. Until the GitHub

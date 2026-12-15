@@ -119,6 +119,8 @@ development Vite proxies it, and in production nginx (or CloudFront) does.
   the comments in `docker-compose.yml` for the backend's CORS settings.
 - **Full single-server deployment** (backend, this image and HTTPS): use
   `docker-compose.prod.yml` in docuflow-backend.
+- **Free hosting with CI/CD** (Oracle Cloud Always Free): `Deploy (Oracle)` ships every green
+  push to `main`; setup is in docuflow-backend `docs/runbooks/oracle.md`.
 
 ## Layout
 

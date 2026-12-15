@@ -40,6 +40,14 @@ server {
         client_max_body_size 1m; # file bytes never pass through the API (presigned uploads)
     }
 
+    # Readiness of the API (database, Redis, storage) for uptime checks and deploy smoke tests.
+    location /health/ {
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        access_log off;
+    }
+
     # Realtime gateway (separate process, backend spec §4). Heartbeats every 25 s keep the
     # connection busier than the read timeout.
     location = /ws {

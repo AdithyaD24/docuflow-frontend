@@ -426,3 +426,12 @@ hits from `/search`.
   against a backend on the host. The single-server deployment lives in the backend repository
   (`docker-compose.prod.yml`, backend D-076), which builds this Dockerfile from a sibling
   checkout.
+
+## F-048: Deploy to the Oracle Cloud VM (backend D-077)
+
+- `Deploy (Oracle)` builds the nginx image for ARM64 after CI passes on `main` and pushes it
+  to GHCR. It then runs the backend repository's `scripts/deploy_server.sh frontend <image>`
+  on the VM, which rolls back automatically if the site doesn't answer. Last, it runs the
+  Playwright staging smoke test (`e2e-staging/`) against `APP_URL`.
+- nginx now proxies `/health/` to the API, so readiness is visible on the public origin.
+- The S3/CloudFront workflow (F-045) is renamed `Deploy (AWS)`; both skip until configured.
