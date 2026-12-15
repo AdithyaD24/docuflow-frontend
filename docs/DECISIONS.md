@@ -391,3 +391,28 @@ hits from `/search`.
 - **When off:** the panel explains that AI is off, the Explore buttons are disabled, and the
   suggestion button is hidden. Nothing else changes.
 - **Scans:** a scanned document points the user to Make searchable instead of failing.
+
+## F-045 — Hosting on S3 + CloudFront, smoke-tested after each deploy (Phase 10)
+
+- **Where it runs:** the SPA is a static build. In AWS it is served from a private S3 bucket
+  through CloudFront, and `/api/*` and `/ws` go to the ALB on the same origin. Cookies stay
+  first-party and the CSP stays `'self'`.
+- **Headers:** the CloudFront response-headers policy carries the same CSP and security
+  headers as `infra/nginx`. The only extra origin is the documents bucket, for presigned
+  ranges.
+- **Caching:** hashed assets are uploaded with a one-year immutable cache and `index.html`
+  with `no-cache`. Old assets are deleted only after the smoke test passes, so tabs that are
+  already open keep working during a rollout.
+- **Smoke test:** `e2e-staging/smoke.spec.ts` is read-only. It checks that the login page
+  loads with the CSP header and no console errors, that the API and `/health/ready` answer
+  through the same origin, and that deep links fall back to the SPA.
+- **Without AWS:** the workflow skips until the environment has `AWS_DEPLOY_ROLE_ARN`.
+
+## F-046 — No browser-side Sentry (Phase 10)
+
+- **Conflict:** the spec lists Sentry for frontend errors, but CLAUDE.md forbids third-party
+  origins in the CSP, and Sentry's browser SDK posts to `*.ingest.sentry.io`. Security wins.
+- **Instead:** frontend errors show in the UI's error states. API errors are already captured
+  by the backend's Sentry with the `X-Request-ID` the UI displays.
+- **Later:** a same-origin tunnel (`/api/v1/telemetry` forwarding to Sentry from the server)
+  would add browser errors without loosening the CSP.

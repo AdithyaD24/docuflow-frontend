@@ -1,0 +1,88 @@
+name: Deploy
+
+# The SPA goes to S3 behind CloudFront (built by docuflow-backend's infra/terraform). Staging
+# deploys after CI passes on main; production is a manual promotion. Until the GitHub
+# environment has AWS_DEPLOY_ROLE_ARN (see docuflow-backend docs/runbooks/deploy.md) the job
+# is skipped with a notice.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [staging, production]
+        default: staging
+      ref:
+        description: "Git SHA to deploy (default: latest main)"
+        required: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment || 'staging' }}
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment || 'staging' }}
+      url: ${{ vars.APP_URL }}
+    env:
+      SHA: ${{ inputs.ref || github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Is AWS configured for this environment?
+        id: configured
+        run: |
+          if [ -z "${{ vars.AWS_DEPLOY_ROLE_ARN }}" ]; then
+            echo "::notice::AWS_DEPLOY_ROLE_ARN is not set for this environment; skipping deploy."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.configured.outputs.ok == 'true'
+        with:
+          ref: ${{ env.SHA }}
+      - uses: actions/setup-node@v4
+        if: steps.configured.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build
+        if: steps.configured.outputs.ok == 'true'
+        run: npm ci && npm run build
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.configured.outputs.ok == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Upload (hashed assets first, cached for a year; index.html last, never cached)
+        if: steps.configured.outputs.ok == 'true'
+        run: |
+          aws s3 sync dist "s3://${{ vars.FRONTEND_BUCKET }}" --exclude index.html \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 cp dist/index.html "s3://${{ vars.FRONTEND_BUCKET }}/index.html" \
+            --cache-control "no-cache"
+          aws cloudfront create-invalidation --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths /index.html /
+      - name: Smoke test (Playwright)
+        if: steps.configured.outputs.ok == 'true'
+        env:
+          STAGING_URL: ${{ vars.APP_URL }}
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test -c playwright.staging.config.ts
+      - name: Remove files from older builds (after the new one is live)
+        if: steps.configured.outputs.ok == 'true'
+        run: |
+          aws s3 sync dist "s3://${{ vars.FRONTEND_BUCKET }}" --delete --exclude index.html \
+            --cache-control "public, max-age=31536000, immutable"
